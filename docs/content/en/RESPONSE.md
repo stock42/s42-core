@@ -17,6 +17,7 @@ export.
 - `json(data): Response`
 - `send(data): Response`
 - `html(data): Response`
+- `markdown(markdown, options?): Response`
 - `text(data): Response`
 - `redirect(url): Response`
 - `setCookie(name, value, options?): this` (defaults `path: '/'`,
@@ -42,6 +43,8 @@ const create = new Controller('POST', '/items', async (_req, res) => {
 
 - `json()` sets `Content-Type: application/json`.
 - `html()` sets `Content-Type: text/html`.
+- `markdown()` renders with `markdownToHTML` (safe by default, see
+  [MARKDOWN](MARKDOWN.md)) and sets `Content-Type: text/html; charset=utf-8`.
 - `text()` sets `Content-Type: text/plain`.
 - `send()` preserves existing headers and does not set a content type.
 - `redirect()` sets `Location`, forces status `302`, and returns an empty body.

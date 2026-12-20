@@ -137,6 +137,16 @@ const docsCatalog = [
 		},
 	},
 	{
+		id: 'MARKDOWN',
+		category: 'http',
+		file: 'MARKDOWN.md',
+		title: { en: 'Markdown to HTML', es: 'Markdown a HTML' },
+		description: {
+			en: 'Safe-by-default Markdown rendering with Bun.markdown for agent output, streams, and terminals.',
+			es: 'Render de Markdown seguro por defecto con Bun.markdown para agentes, streams y terminal.',
+		},
+	},
+	{
 		id: 'EVENTSDOMAIN',
 		category: 'events',
 		file: 'EVENTSDOMAIN.md',

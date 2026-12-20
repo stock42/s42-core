@@ -1,4 +1,5 @@
 import { logger } from '../Logger'
+import { markdownToHTML, type MarkdownHTMLOptions } from '../Markdown'
 
 export type TypeSSEventToSend = {
 	eventName: string
@@ -54,6 +55,19 @@ export class SSE {
 		} catch (error) {
 			logger.error('Error sending SSE data:', error)
 		}
+	}
+
+	/**
+	 * Renders Markdown with `markdownToHTML` (safe by default) and sends it as
+	 * `{ html }`. For token streams, keep a `MarkdownStream` and send its
+	 * accumulated output on every chunk.
+	 */
+	public sendMarkdown(
+		eventName: string,
+		markdown: string,
+		options?: MarkdownHTMLOptions,
+	): void {
+		this.send({ eventName, eventPayload: { html: markdownToHTML(markdown, options) } })
 	}
 
 	public close(): void {

@@ -16,6 +16,16 @@ export {
 } from './CoreStats'
 export { Res } from './Response'
 export {
+	DEFAULT_MARKDOWN_PROTOCOLS,
+	MarkdownStream,
+	isSafeMarkdownUrl,
+	markdownToANSI,
+	markdownToHTML,
+	type MarkdownANSIOptions,
+	type MarkdownHTMLOptions,
+	type MarkdownParserOptions,
+} from './Markdown'
+export {
 	Server,
 	type ServerWebSocketPublishData,
 	type TypeServerConstructor,

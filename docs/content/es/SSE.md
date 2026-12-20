@@ -16,6 +16,9 @@ const stream = new SSE(request)
 - `getResponse(): Response`
 - `getUUID(): string`
 - `send({ eventName, eventPayload }): void`
+- `sendMarkdown(eventName, markdown, options?): void` renderiza con
+  `markdownToHTML` y envía `{ html }`. Ver [MARKDOWN](MARKDOWN.md) para
+  streaming de respuestas de agentes con `MarkdownStream`.
 - `close(): void`
 
 Formato del evento:

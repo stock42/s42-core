@@ -1,3 +1,5 @@
+import { markdownToHTML, type MarkdownHTMLOptions } from '../Markdown'
+
 type TypeResponseConstructor = {
 	headers?: Record<string, string>
 	cookies?: Bun.CookieMap
@@ -74,6 +76,18 @@ export class Res {
 	public html(data: string): Response {
 		this.setHeader('Content-Type', 'text/html')
 		return new Response(data, {
+			status: this.httpStatus,
+			headers: { ...this.headers },
+		})
+	}
+
+	/**
+	 * Renders Markdown with `markdownToHTML` (safe by default) and responds
+	 * with `text/html; charset=utf-8`.
+	 */
+	public markdown(markdown: string, options?: MarkdownHTMLOptions): Response {
+		this.setHeader('Content-Type', 'text/html; charset=utf-8')
+		return new Response(markdownToHTML(markdown, options), {
 			status: this.httpStatus,
 			headers: { ...this.headers },
 		})
