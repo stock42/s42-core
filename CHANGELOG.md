@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-20
+
 ### Added
 
 - **`bun build --compile` support for modules:** `new Modules(path, events, {
