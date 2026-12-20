@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **SQL on Bun 1.4+:** parameterized queries built by the `SQL` wrapper
+  (`insert`, filtered `select`, `update`, `delete`, transactions, `RETURNING`,
+  and `onConflict`) failed with `ERR_INVALID_ARG_VALUE` because Bun.SQL now
+  rejects template objects with an enumerable `raw` property. The generated
+  template now defines `raw` as non-enumerable, matching real template objects.
+
 ## [3.0.14] - 2026-09-14
 
 ### Fixed

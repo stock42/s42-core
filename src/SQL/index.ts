@@ -218,11 +218,13 @@ export class SQL {
 			}
 
 			// We use tagged-template simulation so Bun binds the generated `?`
-			// placeholders for every supported adapter.
+			// placeholders for every supported adapter. Since Bun 1.4, Bun.SQL
+			// rejects template objects whose `raw` property is enumerable, so it
+			// is defined the same way the engine defines it on real templates.
 			const parts = query.split('?')
 			const strings: any = parts
 
-			strings.raw = parts
+			Object.defineProperty(strings, 'raw', { value: parts })
 			return await this.dbInstance(strings, ...params)
 		})
 	}
