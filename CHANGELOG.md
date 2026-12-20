@@ -17,6 +17,15 @@ All notable changes to this project will be documented in this file.
   the registry channel. Adapters can declare `acknowledgesHandlers` so
   EventsDomain rethrows local handler failures to them.
 - `bun run test:redis` runs the stream suite against `S42_REDIS_TEST_URL`.
+- **Markdown to HTML:** `markdownToHTML`, `markdownToANSI`, `MarkdownStream`,
+  and `isSafeMarkdownUrl`, built on Bun's native `Bun.markdown`. HTML output is
+  safe by default for untrusted input such as LLM agent answers: raw HTML is
+  escaped, link and image URLs are limited to `http:`, `https:`, and `mailto:`,
+  and absolute links get `rel="nofollow noopener noreferrer"`. `allowHtml: true`
+  opts out for trusted content.
+- **`Res.markdown(markdown, options?)`** responds with the rendered HTML as
+  `text/html; charset=utf-8`.
+- **`SSE.sendMarkdown(eventName, markdown, options?)`** sends `{ html }`.
 
 ### Changed
 

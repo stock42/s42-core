@@ -37,6 +37,7 @@ boundary is the root export map in `package.json`, backed by `src/index.ts`.
 | Events          | `EventsDomain`, `RedisEventsAdapter`, `RedisStreamsEventsAdapter`, `SQSEventsAdapter`                                              |
 | Data            | `MongoClient`, `RedisClient`, `SQL`, `SQLite`, `Dependencies`                                                                      |
 | Runtime         | `Cluster`, `SSE`, `CoreStats`                                                                                                      |
+| Markdown        | `markdownToHTML`, `markdownToANSI`, `MarkdownStream`, `isSafeMarkdownUrl`, `DEFAULT_MARKDOWN_PROTOCOLS`                            |
 | Logging/testing | `logger`, `setLogLevel`, `getLogLevel`, `setLogSink`, `Test`                                                                       |
 
 The root entrypoint also exports these public type families:
@@ -54,6 +55,7 @@ The root entrypoint also exports these public type families:
   contracts.
 - Event input, payload, adapter, and event registry contracts.
 - `TypeSSEventToSend`.
+- `MarkdownHTMLOptions`, `MarkdownANSIOptions`, `MarkdownParserOptions`.
 
 ### 2.2 Internal repository utilities
 
@@ -752,6 +754,7 @@ method/path pairs and sorts them by path and method.
 - `json(object): Response`
 - `send(string): Response`
 - `html(string): Response`
+- `markdown(markdown, options?): Response`
 - `text(string): Response`
 - `redirect(url): Response`
 
@@ -759,7 +762,9 @@ method/path pairs and sorts them by path and method.
 return res.status(201).json({ ok: true })
 ```
 
-`json`, `html`, and `text` set their content type. `send` does not add one.
+`json`, `html`, `markdown`, and `text` set their content type. `markdown`
+renders with `markdownToHTML` (section 9.7) and uses
+`text/html; charset=utf-8`. `send` does not add one.
 `redirect` always sets status `302` and the `Location` header.
 
 ## 7. EventsDomain
@@ -1543,6 +1548,8 @@ API:
 - `getResponse`
 - `getUUID`
 - `send`
+- `sendMarkdown(eventName, markdown, options?)`: renders with `markdownToHTML`
+  and sends `{ html }`
 - `close`
 
 The stream flushes once per second. Messages sent before Bun supplies the direct
@@ -1662,6 +1669,39 @@ only. They do not have supported package imports.
 
 `ViewTemplates` HTML-escapes `{{value}}` with `Bun.escapeHTML()`; `{{{value}}}`
 renders raw HTML and is only for trusted content.
+
+### 9.7 Markdown
+
+`markdownToHTML`, `markdownToANSI`, and `MarkdownStream` wrap Bun's native
+`Bun.markdown` (no dependency). The target use case is LLM agent output, which
+is untrusted, so `markdownToHTML` is safe by default:
+
+- GFM tables, strikethrough, task lists, and autolinks are on.
+- Raw HTML is escaped (`noHtmlBlocks` and `noHtmlSpans`).
+- Link and image URLs must be relative or use `allowedProtocols` (default
+  `http:`, `https:`, `mailto:`). The check decodes entities and ignores control
+  characters and whitespace. Unsafe links lose `href`; unsafe images become
+  their alt text.
+- Absolute links get `rel="nofollow noopener noreferrer"` (`linkRel`) and an
+  optional `linkTarget`.
+
+```ts
+import { markdownToHTML, MarkdownStream } from 's42-core'
+
+const html = markdownToHTML(answer) // safe fragment
+const trusted = markdownToHTML(readme, { allowHtml: true })
+
+const live = new MarkdownStream()
+for await (const token of agent.stream(prompt)) {
+	sse.send({ eventName: 'answer', eventPayload: { html: live.append(token) } })
+}
+```
+
+Options also accept every `Bun.markdown.Options` field. `allowImages: false`
+drops images, which can leak data through their URL. `markdownToANSI` renders
+for terminals and logs (`{ colors: false }` for plain text). `Res.markdown()`
+and `SSE.sendMarkdown()` use `markdownToHTML`. Full reference:
+`DOCUMENTATION/MARKDOWN.md`.
 
 ## 10. Source-Audited Runtime Boundaries
 

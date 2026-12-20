@@ -17,6 +17,7 @@ tipo de opciones del constructor no es un export nombrado de la raíz.
 - `json(data): Response`
 - `send(data): Response`
 - `html(data): Response`
+- `markdown(markdown, options?): Response`
 - `text(data): Response`
 - `redirect(url): Response`
 
@@ -35,6 +36,8 @@ const create = new Controller('POST', '/items', async (_req, res) => {
 
 - `json()` define `Content-Type: application/json`.
 - `html()` define `Content-Type: text/html`.
+- `markdown()` renderiza con `markdownToHTML` (seguro por defecto, ver
+  [MARKDOWN](MARKDOWN.md)) y define `Content-Type: text/html; charset=utf-8`.
 - `text()` define `Content-Type: text/plain`.
 - `send()` conserva los headers existentes y no define content type.
 - `redirect()` define `Location`, fuerza status `302` y devuelve body vacío.
