@@ -75,3 +75,29 @@ describe('EventsDomain — dead instance eviction', () => {
 		expect(after.listeners[clusterId]?.instances.length).toBe(1)
 	})
 })
+
+describe('EventsDomain — handler failures and acknowledging adapters', () => {
+	test('rethrows handler failures only for adapters that acknowledge handlers', async () => {
+		const failing = {
+			eventName: 'TEST.FAILING.HANDLER',
+			payload: {},
+			fromModuleName: 'TEST',
+			uuid: 'u1',
+			emittedAt: Date.now(),
+		}
+		;(domain as any).localHandlers.set(failing.eventName, [
+			{
+				moduleName: 'TEST',
+				handler: () => {
+					throw new Error('handler failed')
+				},
+			},
+		])
+
+		await expect((domain as any).handleIncomingEvent(failing)).resolves.toBeUndefined()
+		await expect((domain as any).handleIncomingEvent(failing, true)).rejects.toThrow(
+			'handler failed',
+		)
+		;(domain as any).localHandlers.delete(failing.eventName)
+	})
+})

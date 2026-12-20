@@ -91,7 +91,8 @@ degradan.
 
 El registro provee routing y descubrimiento de procesos. Por sí solo no provee
 durabilidad, acknowledgements, retries, orden, persistencia, deduplicación ni
-dead-letter queue. Un evento emitido mientras el consumidor elegido no está
+dead-letter queue; `RedisStreamsEventsAdapter` agrega entradas guardadas, acuse,
+reintentos y un stream dead-letter. Un evento emitido mientras el consumidor elegido no está
 disponible puede perderse. Usar un outbox transaccional o un flujo de colas
 diseñado explícitamente cuando la entrega sea una invariante de negocio.
 
@@ -107,6 +108,48 @@ El adaptador cambia qué demuestra `emit() === true`:
 ## Adaptadores
 
 `RedisEventsAdapter` publica y suscribe mediante `RedisClient`.
+
+`RedisStreamsEventsAdapter` usa Redis Streams para una entrega guardada y con
+acuse:
+
+```ts
+import { EventsDomain, RedisClient, RedisStreamsEventsAdapter } from 's42-core'
+
+const events = EventsDomain.getInstance(undefined, `billing-${process.env.HOSTNAME}`)
+events.setAdapter(
+	new RedisStreamsEventsAdapter({
+		redis: RedisClient.create(process.env.REDIS_URL),
+		maxDeliveries: 5,
+	}),
+)
+```
+
+| Opción             | Default          | Significado                                              |
+| ------------------ | ---------------- | -------------------------------------------------------- |
+| `redis`            | cliente nuevo    | `RedisClient` para escribir y leer                       |
+| `prefix`           | `s42:stream:`    | Prefijo de cada clave de stream                          |
+| `group`            | `s42`            | Consumer group de los canales de instancia               |
+| `consumer`         | UUIDv7           | Nombre de consumidor del proceso                         |
+| `maxLen`           | `10000`          | Entradas aproximadas por stream                          |
+| `ttlSeconds`       | `86400`          | TTL de la clave renovado en cada publish; `0` lo apaga   |
+| `count`            | `50`             | Entradas por lectura                                     |
+| `blockMs`          | `2000`           | Espera de lectura en conexiones dedicadas                |
+| `claimIdleMs`      | `30000`          | Tiempo pendiente antes de reclamar y reintentar          |
+| `maxDeliveries`    | `5`              | Entregas antes de pasar al dead-letter                   |
+| `deadLetterSuffix` | `:dead`          | Sufijo del stream dead-letter                            |
+| `isBroadcast`      | empieza con `$$` | Canales leídos con `XREAD` por todas las instancias      |
+
+- `publish()` se espera, así que `emit() === true` indica que Redis guardó la
+  entrada.
+- Las entradas se confirman solo cuando el handler resuelve. El adaptador
+  declara `acknowledgesHandlers`, así que EventsDomain relanza los errores de
+  handlers locales y la entrada se reintenta hasta `maxDeliveries`. La entrega
+  es al menos una vez: los handlers deben ser idempotentes.
+- El canal de registro (`$$S42-EVENTS-REGISTRY$$`) es broadcast y llega a todas
+  las instancias.
+- Pasar un id de instancia estable a `getInstance()` permite retomar el backlog
+  tras un reinicio. Con el id aleatorio por defecto, las entradas dirigidas a
+  una instancia muerta expiran con `ttlSeconds`.
 
 `SQSEventsAdapter` acepta:
 

@@ -335,11 +335,14 @@ export class EventsDomain implements EventsDomainsInterface {
 		}
 		this.subscribedChannels.add(channel)
 		this.adapter.subscribe(channel, async (payload: EventType) => {
-			await this.handleIncomingEvent(payload)
+			await this.handleIncomingEvent(payload, this.adapter.acknowledgesHandlers === true)
 		})
 	}
 
-	private async handleIncomingEvent(payload: EventType): Promise<void> {
+	private async handleIncomingEvent(
+		payload: EventType,
+		rethrowFailures: boolean = false,
+	): Promise<void> {
 		if (!payload?.eventName) {
 			return
 		}
@@ -350,13 +353,21 @@ export class EventsDomain implements EventsDomainsInterface {
 		const eventEntry = this.registeredEvents[payload.eventName]
 		const isMultiple = eventEntry?.multiple ?? false
 		const handlersToRun = isMultiple ? handlers : handlers.slice(0, 1)
+		const failures: unknown[] = []
 
 		for (const { handler } of handlersToRun) {
 			try {
 				await handler(payload)
 			} catch (error) {
 				logger.error(`Error handling event "${payload.eventName}":`, error)
+				failures.push(error)
 			}
+		}
+
+		if (rethrowFailures && failures.length) {
+			throw failures.length === 1 ?
+					failures[0]
+				:	new AggregateError(failures, `Event "${payload.eventName}" handlers failed`)
 		}
 	}
 

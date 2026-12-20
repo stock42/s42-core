@@ -23,6 +23,10 @@ export {
 export { EventsDomain } from './EventsDomain'
 export { RedisEventsAdapter } from './EventsDomain/adapters/redis.adapter'
 export {
+	RedisStreamsEventsAdapter,
+	type RedisStreamsEventsAdapterOptions,
+} from './EventsDomain/adapters/redis-streams.adapter'
+export {
 	SQSEventsAdapter,
 	type SQSEventsAdapterOptions,
 } from './EventsDomain/adapters/sqs.adapter'
@@ -36,7 +40,12 @@ export {
 	type LogSink,
 } from './Logger'
 export { MongoClient } from './MongoDB'
-export { RedisClient } from './RedisDB'
+export {
+	RedisClient,
+	type RedisStreamAddOptions,
+	type RedisStreamEntry,
+	type RedisStreamReadOptions,
+} from './RedisDB'
 export {
 	Controller,
 	getControllersStats,

@@ -48,6 +48,7 @@
 		"lint": "bunx eslint \"src/**/*.ts\"",
 		"test": "bun test",
 		"test:postgres": "bun test src/SQL/postgres.integration.test.ts",
+		"test:redis": "bun test src/RedisDB/streams.test.ts",
 		"prepublishOnly": "bun run typecheck"
 	},
 	"engines": {

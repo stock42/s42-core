@@ -4,8 +4,24 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Redis Streams:** `RedisClient` gains `streamAdd`, `streamEnsureGroup`,
+  `streamReadGroup`, `streamRead`, `streamAck`, `streamClaimStale`,
+  `streamLastId`, `streamLength`, and `streamTrim` over Bun 1.5's native stream
+  commands. Blocking reads use a dedicated connection. `RedisClient.create()`
+  returns an independent client.
+- **`RedisStreamsEventsAdapter`:** EventsDomain transport over Redis Streams with
+  consumer groups, acknowledgement after the handler, `XAUTOCLAIM` retries, a
+  dead-letter stream, capped and expiring streams, and `XREAD` broadcast for
+  the registry channel. Adapters can declare `acknowledgesHandlers` so
+  EventsDomain rethrows local handler failures to them.
+- `bun run test:redis` runs the stream suite against `S42_REDIS_TEST_URL`.
+
 ### Changed
 
+- **`RedisClient.counter()`** is a single atomic `INCR` (it used `EXISTS` +
+  `SET 0` + `INCR`, which could reset a concurrent increment).
 - **Bun 1.5 baseline:** `engines.bun` is now `>=1.5.0`, `packageManager` is
   `bun@1.5.0`, and `@types/bun` is `^1.5.0`. Type and formatting fixes keep
   `typecheck` and `lint` green against the 1.5 type definitions.

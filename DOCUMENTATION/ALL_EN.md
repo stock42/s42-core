@@ -34,7 +34,7 @@ boundary is the root export map in `package.json`, backed by `src/index.ts`.
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | HTTP/realtime   | `Server`, `RouteControllers`, `Controller`, `Res`, `WebSocketController`, `WebSocketControllers`, HTTP/WebSocket/static statistics |
 | Modules         | `Modules`, `Module`, `Model`, `Service`, `Controllers`, `getModulesStats` and static module/route contracts                        |
-| Events          | `EventsDomain`, `RedisEventsAdapter`, `SQSEventsAdapter`                                                                           |
+| Events          | `EventsDomain`, `RedisEventsAdapter`, `RedisStreamsEventsAdapter`, `SQSEventsAdapter`                                              |
 | Data            | `MongoClient`, `RedisClient`, `SQL`, `SQLite`, `Dependencies`                                                                      |
 | Runtime         | `Cluster`, `SSE`, `CoreStats`                                                                                                      |
 | Logging/testing | `logger`, `setLogLevel`, `getLogLevel`, `setLogSink`, `Test`                                                                       |
@@ -45,7 +45,8 @@ The root entrypoint also exports these public type families:
 - Typed WebSocket data, peer, message, lifecycle, error, upgrade, server-option,
   module-definition, publication, and statistics contracts.
 - Logger `LogLevel` and `LogSink`.
-- SQS adapter options.
+- SQS and Redis Streams adapter options.
+- Redis Streams entry, add, and read option types.
 - Controller and module statistics plus module model/service/controller types.
 - Static module definition, route registry, route-map, metadata, kind, and
   statistics contracts.
@@ -864,6 +865,35 @@ and close the active adapter.
 events.setAdapter(new RedisEventsAdapter(redis))
 ```
 
+`RedisStreamsEventsAdapter` (Bun 1.5 native stream commands) stores every
+publication in a Redis Stream instead of fire-and-forget pub/sub:
+
+```ts
+const events = EventsDomain.getInstance(redis, `orders-${process.env.HOSTNAME}`)
+events.setAdapter(new RedisStreamsEventsAdapter({ redis: RedisClient.create() }))
+```
+
+- `publish()` appends to `prefix + channel` (default prefix `s42:stream:`) with
+  an approximate `MAXLEN` (`maxLen`, default `10000`) and refreshes a key TTL
+  (`ttlSeconds`, default `86400`, `0` disables it). It is awaited, so
+  `emit() === true` means Redis stored the entry.
+- Instance channels are read through a consumer group (`group`, default `s42`)
+  with `XREADGROUP`. An entry is acknowledged (`XACK`) only after the handler
+  resolves. Because the adapter sets `acknowledgesHandlers`, `EventsDomain`
+  rethrows local handler failures to it.
+- Entries pending longer than `claimIdleMs` (default `30000`) are claimed with
+  `XAUTOCLAIM` and retried. After `maxDeliveries` (default `5`) they move to
+  `stream + deadLetterSuffix` (default `:dead`) and are acknowledged.
+- Broadcast channels (`isBroadcast`, default: names starting with `$$`, such as
+  the registry channel) are read with `XREAD` so every instance receives them.
+- Reads block for `blockMs` (default `2000`) on dedicated connections; a new
+  subscription starts being read within one block interval.
+- Pass a stable instance id as the second `getInstance()` argument to resume an
+  instance's backlog after a restart; with the default random UUIDv7, entries
+  addressed to a dead instance are only removed by the TTL.
+- Run `S42_REDIS_TEST_URL=redis://host:6379 bun run test:redis` to exercise the
+  adapter and stream methods against a disposable server.
+
 `SQSEventsAdapter` accepts:
 
 - `queueUrl` (required)
@@ -963,6 +993,15 @@ API:
 - `setCache`, `getCache`
 - `counter`
 - `subscribe`, `unsubscribe`, `publish`
+- Streams: `streamAdd`, `streamEnsureGroup`, `streamReadGroup`, `streamRead`,
+  `streamAck`, `streamClaimStale`, `streamLastId`, `streamLength`, `streamTrim`
+- `RedisClient.create(uri?)` returns an independent client;
+  `getConnectionURI()` returns the resolved URI
+
+Stream entries store their JSON payload in the `data` field and are returned as
+`{ stream, id, payload, fields }`. Reads with `blockMs > 0` wait on a dedicated
+duplicated connection so they never block other commands of the same client.
+`counter()` is a single atomic `INCR`.
 
 Pub/sub uses dedicated duplicated connections. `publish()` and `subscribe()`
 return `void`; connection and delivery errors are logged asynchronously rather
@@ -1672,7 +1711,9 @@ current implementation contract.
 
 - `EventsDomain` supplies distributed routing, not durable delivery. It has no
   processing acknowledgement, retry, ordering, persistence, deduplication, or
-  dead-letter guarantee by itself.
+  dead-letter guarantee by itself. `RedisStreamsEventsAdapter` adds stored
+  entries, acknowledgement after the handler, retries, and a dead-letter stream;
+  deduplication remains the handler's responsibility (delivery is at least once).
 - Redis publish is fire-and-forget through the bundled wrapper, so
   `emit() === true` can precede Redis acceptance. SQS publish is awaited but
   proves only queue acceptance.
@@ -1691,8 +1732,7 @@ current implementation contract.
   `updatedAt`, increments `_n`, and discards the native result.
 - Redis pub/sub methods return `void` and log asynchronous failures. `close()`
   does not await unsubscribe operations.
-- Redis `counter()` uses `EXISTS` + optional `SET 0` + `INCR`; exact first-use
-  concurrency requires native `INCR` or another atomic application strategy.
+- Redis `counter()` is a single atomic `INCR`.
 
 ### 10.5 SQL and direct SQLite
 

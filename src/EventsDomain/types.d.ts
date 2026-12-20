@@ -66,10 +66,16 @@ export type TypeEventCommand =
 
 export type EventsAdapter = {
 	name: string
+	/**
+	 * `true` when the adapter awaits the subscribe handler and acknowledges the
+	 * message only if it resolves. EventsDomain then rethrows local handler
+	 * failures so the adapter can retry them.
+	 */
+	acknowledgesHandlers?: boolean
 	publish: (channel: string, payload: object) => Promise<void> | void
 	subscribe: (
 		channel: string,
-		handler: (payload: any, channel: string) => void,
+		handler: (payload: any, channel: string) => void | Promise<void>,
 	) => Promise<void> | void
 	unsubscribe?: (channel: string) => Promise<void> | void
 	close?: () => Promise<void> | void

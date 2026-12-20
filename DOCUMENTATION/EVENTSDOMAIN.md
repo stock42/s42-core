@@ -90,7 +90,8 @@ Once an entry becomes multiple, later single registrations do not downgrade it.
 
 The registry provides routing and process discovery. It does not provide
 durability, acknowledgements, retries, ordering, persistence, deduplication, or
-a dead-letter queue by itself. An event emitted while its selected consumer is
+a dead-letter queue by itself; `RedisStreamsEventsAdapter` adds stored entries,
+acknowledgements, retries, and a dead-letter stream. An event emitted while its selected consumer is
 unavailable can be lost. Use a transactional outbox or an explicitly designed
 queue workflow when event delivery is a business invariant.
 
@@ -107,6 +108,47 @@ Adapter behavior changes what `emit() === true` proves:
 ## Adapters
 
 `RedisEventsAdapter` publishes and subscribes through `RedisClient`.
+
+`RedisStreamsEventsAdapter` uses Redis Streams for stored, acknowledged
+delivery:
+
+```ts
+import { EventsDomain, RedisClient, RedisStreamsEventsAdapter } from 's42-core'
+
+const events = EventsDomain.getInstance(undefined, `billing-${process.env.HOSTNAME}`)
+events.setAdapter(
+	new RedisStreamsEventsAdapter({
+		redis: RedisClient.create(process.env.REDIS_URL),
+		maxDeliveries: 5,
+	}),
+)
+```
+
+| Option             | Default         | Meaning                                                |
+| ------------------ | --------------- | ------------------------------------------------------ |
+| `redis`            | new client      | `RedisClient` for writes and reads                     |
+| `prefix`           | `s42:stream:`   | Prefix of every stream key                             |
+| `group`            | `s42`           | Consumer group for instance channels                   |
+| `consumer`         | UUIDv7          | Consumer name of this process                          |
+| `maxLen`           | `10000`         | Approximate entries kept per stream                    |
+| `ttlSeconds`       | `86400`         | Key TTL refreshed on publish; `0` disables it          |
+| `count`            | `50`            | Entries per read                                       |
+| `blockMs`          | `2000`          | Read wait on dedicated connections                     |
+| `claimIdleMs`      | `30000`         | Pending time before an entry is claimed and retried    |
+| `maxDeliveries`    | `5`             | Deliveries before the entry moves to dead-letter       |
+| `deadLetterSuffix` | `:dead`         | Suffix of the dead-letter stream                       |
+| `isBroadcast`      | starts with `$$` | Channels read with `XREAD` by every instance          |
+
+- `publish()` is awaited, so `emit() === true` means Redis stored the entry.
+- Entries are acknowledged only after the handler resolves. The adapter sets
+  `acknowledgesHandlers`, so EventsDomain rethrows local handler failures and
+  the entry is retried until `maxDeliveries`. Delivery is at least once: make
+  handlers idempotent.
+- The registry channel (`$$S42-EVENTS-REGISTRY$$`) is a broadcast channel and
+  reaches every instance.
+- Pass a stable instance id to `getInstance()` to resume the backlog after a
+  restart. With the default random id, entries addressed to a dead instance
+  expire with `ttlSeconds`.
 
 `SQSEventsAdapter` accepts:
 

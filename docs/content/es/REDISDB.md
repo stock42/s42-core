@@ -46,6 +46,54 @@ wrapper no revierte explícitamente conexiones abiertas antes de la falla.
 - `subscribe(channel, callback)`
 - `unsubscribe(channel)`
 - `publish(channel, payload)`
+- `streamAdd(stream, payload, { maxLen?, approximate?, ttlSeconds? })`
+- `streamEnsureGroup(stream, group, startId = '$')`
+- `streamReadGroup<T>(streams, group, consumer, { count?, blockMs? })`
+- `streamRead<T>({ [stream]: lastId }, { count?, blockMs? })`
+- `streamAck(stream, group, ...ids)`
+- `streamClaimStale<T>(stream, group, consumer, minIdleMs, count = 50)`
+- `streamLastId(stream)`, `streamLength(stream)`, `streamTrim(stream, maxLen)`
+- `RedisClient.create(uri?)` (cliente independiente, no singleton) y
+  `getConnectionURI()`
+
+## Streams
+
+Redis Streams usa los comandos nativos de Bun 1.5 (`xadd`, `xreadgroup`,
+`xack`, `xautoclaim` y relacionados). El payload se guarda como JSON en el campo
+`data` y se lee como `{ stream, id, payload, fields }`.
+
+```ts
+await redis.streamEnsureGroup('orders', 'billing')
+await redis.streamAdd('orders', { orderId: 7 }, { maxLen: 10_000 })
+
+const entries = await redis.streamReadGroup<{ orderId: number }>(
+	'orders',
+	'billing',
+	'worker-1',
+	{ count: 50, blockMs: 2_000 },
+)
+for (const entry of entries) {
+	await charge(entry.payload.orderId)
+	await redis.streamAck('orders', 'billing', entry.id)
+}
+
+// Reintentar entradas que otro worker dejó pendientes más de 30 s
+const stale = await redis.streamClaimStale('orders', 'billing', 'worker-1', 30_000)
+```
+
+- `streamEnsureGroup()` crea el stream si falta (`MKSTREAM`) y devuelve `false`
+  en vez de lanzar error si el grupo ya existe.
+- `streamReadGroup()` lee solo entradas nuevas (`>`); quedan pendientes hasta
+  `streamAck()`.
+- Con `blockMs > 0` la espera usa una conexión duplicada dedicada, así que una
+  lectura bloqueada no demora otros comandos del mismo cliente.
+- `streamClaimStale()` devuelve cada entrada reclamada con su contador
+  `deliveries`, útil para mandar mensajes problemáticos a un stream dead-letter.
+- `streamRead()` (sin grupo) entrega cada entrada a todos los lectores;
+  combinarlo con `streamLastId()` para empezar después del final actual.
+
+Para usar streams como transporte de EventsDomain, ver
+`RedisStreamsEventsAdapter` en [EVENTSDOMAIN](./EVENTSDOMAIN.es.md).
 
 ## Serialización
 
@@ -84,13 +132,9 @@ redis.publish('OPS', { ok: true })
 - `isConnected()` ejecuta un `PING` real; no se limita a leer el flag interno.
 - `close()` devuelve `void`, inicia desuscripciones sin esperarlas, cierra los
   tres clientes y registra/absorbe errores sincrónicos de cierre.
-- `counter()` ejecuta `EXISTS`, un `SET 0` opcional y luego `INCR`. El incremento
-  es atómico, pero la inicialización del primer uso no: dos callers concurrentes
-  pueden intercalarse y un `SET 0` puede resetear el incremento del otro. Usar
-  `INCR` nativo directo o un script/transacción atómica cuando la exactitud
-  concurrente sea importante.
+- `counter()` es un único `INCR` atómico; una clave inexistente arranca en `0`.
 - Mantener payloads serializables a JSON.
 - JSON inválido recibido por pub/sub se registra y descarta; los errores del
   callback se capturan en la misma frontera de parseo/callback y se registran.
-- Usar el cliente Bun nativo si un proceso requiere conexiones Redis con
+- Usar `RedisClient.create(uri)` si un proceso requiere conexiones Redis con
   configuraciones independientes.
