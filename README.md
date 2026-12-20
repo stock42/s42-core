@@ -215,11 +215,14 @@ Spanish component references use the `.es.md` suffix, beginning with
 ## Development
 
 ```bash
-bun run typecheck
+bun run typecheck        # bun check (Bun's built-in TypeScript checker)
 bun run typecheck:modules
-bun run lint
+bun run lint             # bun lint, configured in bunfig.toml
+bun run format:check     # bun fmt --check, using .prettierrc
 bun test
 ```
+
+The toolchain is Bun-only: no ESLint or Prettier packages are installed.
 
 All gates except `typecheck:modules` pass in the current checkout; its known
 fixture failure is described above.

@@ -823,7 +823,7 @@ export class SQL {
 	}
 
 	public async getAllTables(): Promise<tableInternalSchema[]> {
-		let query = ''
+		let query: string
 		if (this.dbType === 'sqlite') {
 			query = 'PRAGMA table_list'
 		} else if (this.dbType === 'postgres') {

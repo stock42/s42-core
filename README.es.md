@@ -214,11 +214,14 @@ Referencias en español:
 ## Desarrollo
 
 ```bash
-bun run typecheck
+bun run typecheck        # bun check (verificador TypeScript integrado de Bun)
 bun run typecheck:modules
-bun run lint
+bun run lint             # bun lint, configurado en bunfig.toml
+bun run format:check     # bun fmt --check, con .prettierrc
 bun test
 ```
+
+El toolchain es solo Bun: no se instalan paquetes de ESLint ni Prettier.
 
 Todos los gates salvo `typecheck:modules` pasan en el checkout actual; su fallo
 conocido de fixture está descrito arriba.

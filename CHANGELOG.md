@@ -68,6 +68,11 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- **Bun-only toolchain:** `typecheck` runs `bun check`, `lint` runs the built-in
+  `bun lint` (rules moved from `eslint.config.js` to `bunfig.toml`), and the new
+  `format` / `format:check` scripts run `bun fmt` with `.prettierrc`.
+  `prepublishOnly` runs all three. ESLint, its plugins, and Prettier were
+  removed from `devDependencies`.
 - **Cluster IPC** uses Bun's `advanced` serialization with structured
   `{ s42: 'command' | 'broadcast' }` messages instead of JSON strings and the
   `>>.<<|` prefix (both legacy forms are still accepted). Broadcasts skip exited

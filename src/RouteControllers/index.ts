@@ -431,8 +431,6 @@ export class RouteControllers {
 		const beforeHooks = matchedHooks.filter(hook => hook.when === 'before')
 		const afterHooks = matchedHooks.filter(hook => hook.when === 'after')
 
-		let finalResponse: Response | null = null
-
 		try {
 			await this.executeHooks(beforeHooks, req, response)
 		} catch (hookError) {
@@ -440,7 +438,7 @@ export class RouteControllers {
 			return this.hookError(hookError)
 		}
 
-		finalResponse = (await callback(request, response)) as unknown as Response
+		const finalResponse = (await callback(request, response)) as unknown as Response
 
 		try {
 			await this.executeHooks(afterHooks, req, response)

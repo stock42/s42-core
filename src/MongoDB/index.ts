@@ -40,7 +40,7 @@ export class MongoClient {
 			logger.info(`Connected to MongoDB: ${this.databaseName}`)
 		} catch (error) {
 			logger.error('MongoDB connection error:', error)
-			throw new Error('Failed to connect to MongoDB')
+			throw new Error('Failed to connect to MongoDB', { cause: error })
 		}
 	}
 

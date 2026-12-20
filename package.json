@@ -43,13 +43,15 @@
 		"LICENSE"
 	],
 	"scripts": {
-		"typecheck": "bunx tsc --noEmit",
-		"typecheck:modules": "bunx tsc -p tsconfig.modules.json --noEmit",
-		"lint": "bunx eslint \"src/**/*.ts\"",
+		"typecheck": "bun check",
+		"typecheck:modules": "bun check -p tsconfig.modules.json",
+		"lint": "bun lint --no-script src",
 		"test": "bun test",
 		"test:postgres": "bun test src/SQL/postgres.integration.test.ts",
 		"test:redis": "bun test src/RedisDB/streams.test.ts",
-		"prepublishOnly": "bun run typecheck"
+		"prepublishOnly": "bun run typecheck && bun run lint && bun run format:check",
+		"format": "bun fmt src",
+		"format:check": "bun fmt --check src"
 	},
 	"engines": {
 		"bun": ">=1.5.0"
@@ -80,14 +82,7 @@
 	"devDependencies": {
 		"@types/bun": "^1.5.0",
 		"@types/node": "^22.19.17",
-		"@typescript-eslint/eslint-plugin": "^8.59.1",
-		"@typescript-eslint/parser": "^8.59.1",
 		"autoprefixer": "^10.5.0",
-		"eslint": "^9.39.4",
-		"eslint-config-prettier": "^10.1.8",
-		"eslint-plugin-import": "^2.32.0",
-		"eslint-plugin-prettier": "^5.5.5",
-		"prettier": "^3.8.3",
 		"typescript": "^5.9.3"
 	}
 }

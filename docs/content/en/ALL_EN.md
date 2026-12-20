@@ -1994,16 +1994,20 @@ current implementation contract.
 Repository validation:
 
 ```bash
-bun run typecheck
+bun run typecheck        # bun check
 bun run typecheck:modules
-bun run lint
+bun run lint             # bun lint (rules in bunfig.toml)
+bun run format:check     # bun fmt --check (.prettierrc)
 bun test
 
-# Optional live PostgreSQL integration suite
+# Optional live integration suites
 S42_POSTGRES_TEST_URL=postgresql://user@host/database bun run test:postgres
+S42_REDIS_TEST_URL=redis://127.0.0.1:6379 bun run test:redis
 ```
 
-The main typecheck, lint, and tests pass in the current checkout.
+Type checking, linting, and formatting use Bun 1.5's built-in `bun check`,
+`bun lint`, and `bun fmt`; the former ESLint/Prettier dev dependencies are gone.
+The main typecheck, lint, format check, and tests pass in the current checkout.
 `typecheck:modules` reports the known missing fixture listed above.
 The PostgreSQL integration suite is skipped unless `S42_POSTGRES_TEST_URL` is
 provided; it creates and removes an isolated temporary table.

@@ -138,7 +138,7 @@ export class SQLite {
 				([column, type]) => `ADD COLUMN ${column} ${type.toUpperCase()}`,
 			)
 
-			let results: Changes[] = []
+			const results: Changes[] = []
 			for (const clause of alterClauses) {
 				const query = `ALTER TABLE ${tableName} ${clause}`
 				const result = this.runDriverOperation(() => this.database.run(query))
