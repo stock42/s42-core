@@ -23,8 +23,18 @@ When `ENABLE_CORE_STATS=true` or `1`, construction also injects
 Returns the object supplied to `Bun.serve({ routes })`.
 
 Eligible methods are `GET`, `POST`, `PUT`, `DELETE`, `PATCH`, `OPTIONS`, and
-`HEAD`. Paths containing `*`, method `*`, and non-standard `UPDATE` are excluded
-from the native map.
+`HEAD`.
+
+- Exact and `:param` paths map one to one.
+- A single terminal wildcard such as `/files/*` maps to Bun's `/files/*` plus
+  the exact `/files`, keeping S42's prefix semantics. `/*` maps to `/*` and `/`.
+- Method `*` expands to every eligible method.
+- Explicit method/path controllers win over slots filled by a wildcard path or
+  a `*` method; Bun prefers exact and `:param` routes over wildcards.
+- Wildcard-derived slots never collide with static files: an exact static route
+  replaces them.
+- Paths with a wildcard before the last segment and the non-standard `UPDATE`
+  method stay on the fallback matcher.
 
 ### `getCallback(hooks)`
 

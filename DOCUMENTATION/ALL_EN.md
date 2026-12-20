@@ -646,12 +646,13 @@ Public methods:
 
 Native route-map eligibility:
 
-- methods: `GET`, `POST`, `PUT`, `DELETE`, `PATCH`, `OPTIONS`, `HEAD`;
-- paths without `*`.
+- methods: `GET`, `POST`, `PUT`, `DELETE`, `PATCH`, `OPTIONS`, `HEAD`, and `*`
+  (expanded to all of them; explicit method controllers win);
+- exact and `:param` paths, and a single terminal wildcard (`/files/*` maps to
+  Bun's `/files/*` plus `/files`).
 
-Method `*`, non-standard `UPDATE`, and wildcard paths use the fallback matcher.
-Static paths, `:param` segments, and terminal wildcard matching are supported by
-the fallback implementation.
+Middle wildcards (`/a/*/b`) and non-standard `UPDATE` use the fallback matcher.
+Exact static files replace wildcard-derived slots instead of colliding.
 
 #### Normalized controller request
 

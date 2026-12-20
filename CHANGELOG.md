@@ -40,6 +40,10 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- **Native wildcard routing:** terminal wildcard paths (`/files/*`) and the `*`
+  method are served by Bun's router instead of the linear fallback matcher.
+  Explicit controllers keep priority, and exact static files replace
+  wildcard-derived slots.
 - **`RedisClient.counter()`** is a single atomic `INCR` (it used `EXISTS` +
   `SET 0` + `INCR`, which could reset a concurrent increment).
 - **Bun 1.5 baseline:** `engines.bun` is now `>=1.5.0`, `packageManager` is

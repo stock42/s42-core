@@ -23,8 +23,20 @@ Con `ENABLE_CORE_STATS=true` o `1`, el constructor también inyecta
 Devuelve el objeto enviado a `Bun.serve({ routes })`.
 
 Los métodos elegibles son `GET`, `POST`, `PUT`, `DELETE`, `PATCH`, `OPTIONS` y
-`HEAD`. Los paths con `*`, el método `*` y el no estándar `UPDATE` quedan fuera
-del mapa nativo.
+`HEAD`.
+
+- Los paths exactos y con `:param` se mapean uno a uno.
+- Un único wildcard final como `/files/*` se mapea a `/files/*` de Bun más el
+  exacto `/files`, conservando la semántica de prefijo de S42. `/*` se mapea a
+  `/*` y `/`.
+- El método `*` se expande a todos los métodos elegibles.
+- Los controladores explícitos de método/path ganan sobre los lugares que llena
+  un wildcard o un método `*`; Bun prefiere rutas exactas y `:param` sobre
+  wildcards.
+- Los lugares derivados de wildcards nunca chocan con archivos estáticos: una
+  ruta estática exacta los reemplaza.
+- Los paths con un wildcard antes del último segmento y el método no estándar
+  `UPDATE` siguen en el matcher fallback.
 
 ### `getCallback(hooks)`
 

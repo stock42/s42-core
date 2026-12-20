@@ -11,6 +11,18 @@ import {
 	type TypeRequestServer,
 } from './types.d.js'
 
+const BUN_ROUTE_METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS', 'HEAD']
+
+const derivedRouteHandlers = new WeakSet<object>()
+
+/**
+ * `true` for native handlers created from a wildcard path or a `*` method. Exact
+ * static files replace them instead of raising a collision.
+ */
+export function isDerivedRouteHandler(handler: unknown): boolean {
+	return typeof handler === 'function' && derivedRouteHandlers.has(handler)
+}
+
 export class RouteControllers {
 	private readonly localControllers: Controller[]
 	private headers: Record<string, string> = {}
@@ -333,14 +345,39 @@ export class RouteControllers {
 		return output
 	}
 
-	private supportsBunRoute(method: string, path: string): boolean {
-		if (method === '*' || method === 'UPDATE') {
-			return false
+	/**
+	 * Translates one S42 route into Bun router entries. Exact and `:param` paths
+	 * map one to one. A single terminal wildcard (`/files/*`) maps to Bun's
+	 * `/files/*` plus the exact `/files`, matching S42's prefix semantics. The
+	 * `*` method expands to every standard method. Paths with a wildcard in the
+	 * middle and the non-standard `UPDATE` method stay on the fallback matcher.
+	 */
+	private toBunRoutes(
+		method: string,
+		path: string,
+	): { exact: boolean; entries: Array<{ method: string; path: string }> } | null {
+		if (!BUN_ROUTE_METHODS.includes(method) && method !== '*') {
+			return null
 		}
-		if (path.includes('*')) {
-			return false
+
+		const wildcardCount = path.split('*').length - 1
+		let paths: string[]
+		if (wildcardCount === 0) {
+			paths = [path]
+		} else if (wildcardCount === 1 && path.endsWith('/*')) {
+			const base = path.slice(0, -2) || '/'
+			paths = base === '/' ? ['/*', '/'] : [path, base]
+		} else {
+			return null
 		}
-		return ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS', 'HEAD'].includes(method)
+
+		const methods = method === '*' ? BUN_ROUTE_METHODS : [method]
+		return {
+			exact: wildcardCount === 0 && method !== '*',
+			entries: paths.flatMap(routePath =>
+				methods.map(routeMethod => ({ method: routeMethod, path: routePath })),
+			),
+		}
 	}
 
 	/** Appends `Set-Cookie` headers for cookies changed during the request. */
@@ -426,24 +463,39 @@ export class RouteControllers {
 			Record<string, (req: Request, server?: TypeRequestServer) => Promise<Response>>
 		> = {}
 
-		for (const [routeKey, callback] of Object.entries(this.routesMapCache)) {
-			const [method, ...pathParts] = routeKey.split(':')
-			const routePath = pathParts.join(':')
+		const translated = Object.entries(this.routesMapCache).flatMap(
+			([routeKey, callback]) => {
+				const [method, ...pathParts] = routeKey.split(':')
+				const bunRoutes = this.toBunRoutes(method, pathParts.join(':'))
+				return bunRoutes ? [{ ...bunRoutes, callback }] : []
+			},
+		)
 
-			if (!this.supportsBunRoute(method, routePath)) {
-				continue
-			}
+		// Explicit method + path routes first; wildcard paths and `*` methods only
+		// fill the method/path slots that no explicit controller claimed.
+		const ordered = [
+			...translated.filter(route => route.exact),
+			...translated.filter(route => !route.exact),
+		]
 
-			if (!routes[routePath]) {
-				routes[routePath] = {}
-			}
+		for (const { entries, callback, exact } of ordered) {
+			for (const entry of entries) {
+				routes[entry.path] ??= {}
+				if (routes[entry.path][entry.method]) {
+					continue
+				}
 
-			routes[routePath][method] = async (
-				req: Request,
-				server?: TypeRequestServer,
-			): Promise<Response> => {
-				const params = this.getParamsFromRequest(req)
-				return this.dispatchRoute(req, callback, hooks, params, server)
+				const handler = async (
+					req: Request,
+					server?: TypeRequestServer,
+				): Promise<Response> => {
+					const params = this.getParamsFromRequest(req)
+					return this.dispatchRoute(req, callback, hooks, params, server)
+				}
+				if (!exact) {
+					derivedRouteHandlers.add(handler)
+				}
+				routes[entry.path][entry.method] = handler
 			}
 		}
 

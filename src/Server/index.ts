@@ -1,5 +1,5 @@
 import { serve, sleep, type Server as ServerBun } from 'bun'
-import { type RouteControllers } from '../RouteControllers'
+import { type RouteControllers, isDerivedRouteHandler } from '../RouteControllers'
 import { logger } from '../Logger'
 import { type StaticRoutes } from '../StaticRoutes'
 import { type WebSocketData } from '../WebSocketController'
@@ -164,6 +164,8 @@ export class Server {
 	): HTTPServerRoutes {
 		const routes: HTTPServerRoutes = {}
 
+		const derived = new Set<string>()
+
 		for (const [path, handlers] of Object.entries(httpRoutes ?? {})) {
 			const routeHandlers: Partial<Record<Bun.Serve.HTTPMethod, HTTPServerRouteHandler>> =
 				{}
@@ -171,6 +173,9 @@ export class Server {
 			for (const [method, handler] of Object.entries(handlers)) {
 				const httpMethod = method as Bun.Serve.HTTPMethod
 				routeHandlers[httpMethod] = (request, bunServer) => handler(request, bunServer)
+				if (isDerivedRouteHandler(handler)) {
+					derived.add(`${httpMethod} ${path}`)
+				}
 			}
 
 			routes[path] = routeHandlers
@@ -181,7 +186,7 @@ export class Server {
 
 			for (const [method, handler] of Object.entries(handlers)) {
 				const httpMethod = method as Bun.Serve.HTTPMethod
-				if (routeHandlers[httpMethod]) {
+				if (routeHandlers[httpMethod] && !derived.has(`${httpMethod} ${path}`)) {
 					const metadata = staticRoutes?.getRouteMetadata(path)
 					const source =
 						metadata ?
