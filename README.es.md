@@ -33,7 +33,7 @@ bun add s42-core
 - Cuatro tipos de módulo: `mws`, `share`, `full` y `static`.
 - Entrega nativa `GET`/`HEAD` del directorio `public/` de cada módulo estático.
 - Selección de middleware por controlador.
-- Eventos distribuidos mediante adaptadores Redis pub/sub, Redis Streams o SQS.
+- Eventos distribuidos mediante adaptadores Redis pub/sub, Redis Streams, LISTEN/NOTIFY de PostgreSQL o SQS.
 - Helpers para MongoDB, Redis/Valkey, SQL multi-motor y SQLite directo.
 - SSE, cluster de workers, estadísticas de runtime, inyección de dependencias y
   logging con niveles.
@@ -149,7 +149,7 @@ del paquete.
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | HTTP/realtime | `Server`, `RouteControllers`, `Controller`, `Res`, `WebSocketController`, `WebSocketControllers`, estadísticas de controllers/static |
 | Módulos       | `Modules`, `Module`, `Model`, `Service`, `Controllers`, `getModulesStats`, contratos de módulos/rutas estáticas                      |
-| Eventos       | `EventsDomain`, `RedisEventsAdapter`, `RedisStreamsEventsAdapter`, `SQSEventsAdapter`                                                |
+| Eventos       | `EventsDomain`, `RedisEventsAdapter`, `RedisStreamsEventsAdapter`, `PostgresEventsAdapter`, `SQSEventsAdapter`                       |
 | Seguridad     | `createCsrfHook`, `generateCsrfToken`, `verifyCsrfToken`, `CsrfError`                                                                |
 | Datos         | `MongoClient`, `RedisClient`, `SQL`, `SQLite`, `SQLError`, `isSQLError`, `Dependencies`                                              |
 | Runtime       | `Cluster`, `SSE`, `CoreStats`                                                                                                        |

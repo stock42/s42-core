@@ -1003,6 +1003,38 @@ Security contract:
 `executeRaw()` is intentionally an escape hatch. Prefer the structured methods
 when they can express the query.
 
+## PostgreSQL LISTEN/NOTIFY
+
+```ts
+listen(channel: string, onNotify: (payload: string) => void, onListen?: () => void):
+	Promise<Bun.SQL.ListenSubscription>
+notify(channel: string, payload?: string): Promise<void>
+```
+
+Both delegate to Bun 1.5's native `sql.listen()` / `sql.notify()` and throw on
+MySQL and SQLite.
+
+```ts
+const subscription = await db.listen('cache_invalidated', key => cache.delete(key))
+
+await db.begin(async tx => {
+	await tx.update({ tableName: 'products', whereClause: { id: 7 }, data: { price: 10 } })
+	await tx.notify('cache_invalidated', 'product:7') // sent only if the transaction commits
+})
+
+await subscription.unlisten()
+```
+
+- `listen()` resolves once PostgreSQL acknowledged the subscription. Every
+  listener shares one dedicated connection that Bun reconnects with backoff
+  and re-subscribes; `onListen` runs again after each reconnect.
+- Channel names are quoted by Bun and limited to 63 bytes; payloads to 8000
+  bytes.
+- `notify()` inside `begin()` is delivered on commit and discarded on rollback.
+- Notifications are not stored: only listeners connected at that moment receive
+  them. For EventsDomain transport see `PostgresEventsAdapter` in
+  [EVENTSDOMAIN](./EVENTSDOMAIN.md).
+
 ## Identifier and raw-fragment safety
 
 Structured methods validate table, column, filter-field, sort, and index

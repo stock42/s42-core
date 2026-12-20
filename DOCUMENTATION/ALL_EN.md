@@ -35,7 +35,7 @@ boundary is the root export map in `package.json`, backed by `src/index.ts`.
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | HTTP/realtime   | `Server`, `RouteControllers`, `Controller`, `Res`, `WebSocketController`, `WebSocketControllers`, HTTP/WebSocket/static statistics |
 | Modules         | `Modules`, `Module`, `Model`, `Service`, `Controllers`, `getModulesStats` and static module/route contracts                        |
-| Events          | `EventsDomain`, `RedisEventsAdapter`, `RedisStreamsEventsAdapter`, `SQSEventsAdapter`                                              |
+| Events          | `EventsDomain`, `RedisEventsAdapter`, `RedisStreamsEventsAdapter`, `PostgresEventsAdapter`, `SQSEventsAdapter`                     |
 | Security        | `createCsrfHook`, `generateCsrfToken`, `verifyCsrfToken`, `CsrfError`                                                              |
 | Data            | `MongoClient`, `RedisClient`, `SQL`, `SQLite`, `Dependencies`                                                                      |
 | Runtime         | `Cluster`, `SSE`, `CoreStats`                                                                                                      |
@@ -941,6 +941,19 @@ events.setAdapter(new RedisStreamsEventsAdapter({ redis: RedisClient.create() })
 - Run `S42_REDIS_TEST_URL=redis://host:6379 bun run test:redis` to exercise the
   adapter and stream methods against a disposable server.
 
+`PostgresEventsAdapter` carries EventsDomain over PostgreSQL LISTEN/NOTIFY, for
+deployments without Redis:
+
+```ts
+events.setAdapter(new PostgresEventsAdapter({ url: process.env.DATABASE_URL }))
+```
+
+It accepts `sql` (an S42 `SQL` client of type `postgres`) or `url` (default
+`DATABASE_URL`) and `prefix` (default `s42_`). Each channel maps to
+`prefix + xxHash64(channel)` to respect PostgreSQL's 63-byte limit; the original
+name travels in the JSON payload. Payloads above 7999 bytes reject. Delivery is
+pub/sub: nothing is stored, and handler errors are logged.
+
 `SQSEventsAdapter` accepts:
 
 - `queueUrl` (required)
@@ -1451,6 +1464,11 @@ filter/schema, pagination, and result normalization. Query text must be trusted;
 request data belongs only in bound `params`. Native placeholders are `$1`,
 `$2`, ... for PostgreSQL and `?` for MySQL/SQLite. Multi-statement behavior is
 adapter-specific.
+
+PostgreSQL `listen(channel, onNotify, onListen?)` and `notify(channel,
+payload?)` delegate to Bun 1.5's native LISTEN/NOTIFY (dedicated, auto-
+reconnecting listener connection; `notify()` inside `begin()` is sent on
+commit). They throw on MySQL and SQLite.
 
 Identifier safety:
 

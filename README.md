@@ -33,7 +33,7 @@ bun add s42-core
 - Four module types: `mws`, `share`, `full`, and `static`.
 - Native `GET`/`HEAD` delivery for each static module's `public/` directory.
 - Controller-level middleware selection.
-- Distributed events through Redis pub/sub, Redis Streams, or SQS adapters.
+- Distributed events through Redis pub/sub, Redis Streams, PostgreSQL LISTEN/NOTIFY, or SQS adapters.
 - MongoDB, Redis/Valkey, multi-engine SQL, and direct SQLite helpers.
 - SSE, worker clustering, runtime statistics, dependency injection, and
   leveled logging.
@@ -146,7 +146,7 @@ Only exports from [`src/index.ts`](./src/index.ts) are supported package imports
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | HTTP/realtime   | `Server`, `RouteControllers`, `Controller`, `Res`, `WebSocketController`, `WebSocketControllers`, controller/static statistics |
 | Modules         | `Modules`, `Module`, `Model`, `Service`, `Controllers`, `getModulesStats`, static module/route contracts                       |
-| Events          | `EventsDomain`, `RedisEventsAdapter`, `RedisStreamsEventsAdapter`, `SQSEventsAdapter`                                          |
+| Events          | `EventsDomain`, `RedisEventsAdapter`, `RedisStreamsEventsAdapter`, `PostgresEventsAdapter`, `SQSEventsAdapter`                 |
 | Security        | `createCsrfHook`, `generateCsrfToken`, `verifyCsrfToken`, `CsrfError`                                                          |
 | Data            | `MongoClient`, `RedisClient`, `SQL`, `SQLite`, `SQLError`, `isSQLError`, `Dependencies`                                        |
 | Runtime         | `Cluster`, `SSE`, `CoreStats`                                                                                                  |

@@ -255,6 +255,37 @@ export class SQL {
 	}
 
 	/**
+	 * PostgreSQL only: subscribes to a `LISTEN` channel through Bun's dedicated
+	 * listener connection (reconnected and re-subscribed automatically). Resolves
+	 * once the server acknowledged it; call `unlisten()` on the result to stop.
+	 */
+	public async listen(
+		channel: string,
+		onNotify: (payload: string) => void,
+		onListen?: () => void,
+	): Promise<Bun.SQL.ListenSubscription> {
+		this.assertPostgres('listen')
+		return this.runDriverOperation(() =>
+			this.dbInstance.listen(channel, onNotify, onListen),
+		)
+	}
+
+	/**
+	 * PostgreSQL only: sends `NOTIFY` via `pg_notify`. Inside `begin()` it is
+	 * delivered on commit and discarded on rollback.
+	 */
+	public async notify(channel: string, payload?: string): Promise<void> {
+		this.assertPostgres('notify')
+		await this.runDriverOperation(() => this.dbInstance.notify(channel, payload))
+	}
+
+	private assertPostgres(method: string): void {
+		if (this.dbType !== 'postgres') {
+			throw new Error(`SQL.${method}() is only supported for PostgreSQL`)
+		}
+	}
+
+	/**
 	 * Executes a trusted SQL string through Bun.SQL's `unsafe` escape hatch.
 	 * Values remain bound when `params` is provided, but the query text is not
 	 * parsed or escaped by S42-Core.

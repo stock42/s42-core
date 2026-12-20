@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { SQL, isSQLError } from './index'
+import { PostgresEventsAdapter } from '../EventsDomain/adapters/postgres.adapter'
 
 const postgresUrl = process.env.S42_POSTGRES_TEST_URL ?? ''
 
@@ -187,3 +188,69 @@ describe.skipIf(postgresUrl.length === 0)(
 		})
 	},
 )
+
+describe.skipIf(postgresUrl.length === 0)('SQL (postgres) — LISTEN/NOTIFY', () => {
+	test('listen receives notify payloads and notify inside begin waits for commit', async () => {
+		const db = new SQL({ type: 'postgres', url: postgresUrl, max: 2 })
+		const channel = `s42_test_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`
+		const received: string[] = []
+		const subscription = await db.listen(channel, payload => received.push(payload))
+
+		await db.notify(channel, 'direct')
+		await db.begin(async tx => {
+			await tx.notify(channel, 'committed')
+		})
+		await db
+			.begin(async tx => {
+				await tx.notify(channel, 'rolled-back')
+				throw new Error('rollback')
+			})
+			.catch(() => undefined)
+
+		const deadline = Date.now() + 3_000
+		while (received.length < 2 && Date.now() < deadline) {
+			await Bun.sleep(20)
+		}
+		await Bun.sleep(100)
+		expect(received).toEqual(['direct', 'committed'])
+
+		await subscription.unlisten()
+		await db.close()
+	})
+
+	test('rejects listen/notify on other engines', async () => {
+		const sqlite = new SQL({ type: 'sqlite', url: ':memory:' })
+		await expect(sqlite.notify('x')).rejects.toThrow('only supported for PostgreSQL')
+		await sqlite.close()
+	})
+})
+
+describe.skipIf(postgresUrl.length === 0)('PostgresEventsAdapter', () => {
+	test('delivers to every subscriber of a long EventsDomain channel name', async () => {
+		const first = new PostgresEventsAdapter({ url: postgresUrl })
+		const second = new PostgresEventsAdapter({ url: postgresUrl })
+		const channel = `ORDERS.CREATED.V1::DEFAULT::${crypto.randomUUID()}-${crypto.randomUUID()}`
+		const received: string[] = []
+
+		expect(first.channelName(channel).length).toBeLessThanOrEqual(63)
+		await first.subscribe(channel, payload => {
+			received.push(`first:${payload.id}`)
+		})
+		await second.subscribe(channel, payload => {
+			received.push(`second:${payload.id}`)
+		})
+		await first.publish(channel, { id: 1 })
+
+		const deadline = Date.now() + 3_000
+		while (received.length < 2 && Date.now() < deadline) {
+			await Bun.sleep(20)
+		}
+		expect(received.sort()).toEqual(['first:1', 'second:1'])
+
+		await expect(first.publish(channel, { blob: 'x'.repeat(9_000) })).rejects.toThrow(
+			'NOTIFY allows',
+		)
+		await first.close()
+		await second.close()
+	})
+})

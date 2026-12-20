@@ -16,6 +16,11 @@ All notable changes to this project will be documented in this file.
   dead-letter stream, capped and expiring streams, and `XREAD` broadcast for
   the registry channel. Adapters can declare `acknowledgesHandlers` so
   EventsDomain rethrows local handler failures to them.
+- **PostgreSQL LISTEN/NOTIFY:** `SQL.listen()` and `SQL.notify()` over Bun
+  1.5's native API (PostgreSQL only; `notify()` in `begin()` is sent on commit).
+- **`PostgresEventsAdapter`:** EventsDomain transport over LISTEN/NOTIFY for
+  deployments without Redis. Long channel names are hashed to fit PostgreSQL's
+  63-byte limit and oversized payloads reject.
 - `bun run test:redis` runs the stream suite against `S42_REDIS_TEST_URL`.
 - **Markdown to HTML:** `markdownToHTML`, `markdownToANSI`, `MarkdownStream`,
   and `isSafeMarkdownUrl`, built on Bun's native `Bun.markdown`. HTML output is

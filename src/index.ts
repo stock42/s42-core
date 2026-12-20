@@ -53,6 +53,11 @@ export {
 export { EventsDomain } from './EventsDomain'
 export { RedisEventsAdapter } from './EventsDomain/adapters/redis.adapter'
 export {
+	PostgresEventsAdapter,
+	POSTGRES_NOTIFY_MAX_BYTES,
+	type PostgresEventsAdapterOptions,
+} from './EventsDomain/adapters/postgres.adapter'
+export {
 	RedisStreamsEventsAdapter,
 	type RedisStreamsEventsAdapterOptions,
 } from './EventsDomain/adapters/redis-streams.adapter'

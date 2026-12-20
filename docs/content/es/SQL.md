@@ -1024,6 +1024,39 @@ Contrato de seguridad:
 `executeRaw()` es deliberadamente una vía de escape. Preferir los métodos
 estructurados cuando puedan expresar la query.
 
+## LISTEN/NOTIFY de PostgreSQL
+
+```ts
+listen(channel: string, onNotify: (payload: string) => void, onListen?: () => void):
+	Promise<Bun.SQL.ListenSubscription>
+notify(channel: string, payload?: string): Promise<void>
+```
+
+Ambos delegan en `sql.listen()` / `sql.notify()` nativos de Bun 1.5 y lanzan
+error en MySQL y SQLite.
+
+```ts
+const subscription = await db.listen('cache_invalidated', key => cache.delete(key))
+
+await db.begin(async tx => {
+	await tx.update({ tableName: 'products', whereClause: { id: 7 }, data: { price: 10 } })
+	await tx.notify('cache_invalidated', 'product:7') // se envía solo si hay commit
+})
+
+await subscription.unlisten()
+```
+
+- `listen()` resuelve cuando PostgreSQL confirmó la suscripción. Todos los
+  listeners comparten una conexión dedicada que Bun reconecta con backoff y
+  vuelve a suscribir; `onListen` corre de nuevo tras cada reconexión.
+- Bun pone comillas al nombre del canal, limitado a 63 bytes; el payload, a
+  8000 bytes.
+- `notify()` dentro de `begin()` se entrega con el commit y se descarta con el
+  rollback.
+- Las notificaciones no se guardan: solo las reciben los listeners conectados
+  en ese momento. Para usarlo como transporte de EventsDomain, ver
+  `PostgresEventsAdapter` en [EVENTSDOMAIN](./EVENTSDOMAIN.es.md).
+
 ## Seguridad de identificadores y fragmentos raw
 
 Los métodos estructurados validan identificadores de tabla, columna, campo de

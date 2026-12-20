@@ -150,6 +150,27 @@ events.setAdapter(
   restart. With the default random id, entries addressed to a dead instance
   expire with `ttlSeconds`.
 
+`PostgresEventsAdapter` uses PostgreSQL LISTEN/NOTIFY (Bun 1.5 `sql.listen()` /
+`sql.notify()`), so services that already run Postgres need no Redis:
+
+```ts
+import { EventsDomain, PostgresEventsAdapter } from 's42-core'
+
+EventsDomain.getInstance().setAdapter(
+	new PostgresEventsAdapter({ url: process.env.DATABASE_URL }),
+)
+```
+
+- Options: `sql` (S42 `SQL` client of type `postgres`), `url` (default
+  `DATABASE_URL`), `prefix` (default `s42_`).
+- EventsDomain channel names can exceed PostgreSQL's 63-byte limit, so each
+  maps to `prefix + xxHash64(channel)`; the original name travels in the
+  payload.
+- Payloads above 7999 bytes reject (NOTIFY limit).
+- Delivery has pub/sub semantics: listeners connected at publish time receive
+  it, nothing is stored, and handler errors are logged. Bun reconnects the
+  listener connection and re-subscribes automatically.
+
 `SQSEventsAdapter` accepts:
 
 - `queueUrl`
