@@ -23,6 +23,7 @@ Supported patterns:
 - nested paths such as `{{user.name}}`
 - `{{#each list}} ... {{/each}}`
 - `{{this.field}}` inside each blocks
+- `{{{key}}}` and `{{{this.field}}}` for trusted raw HTML
 
 ## Repository-only example
 
@@ -50,8 +51,11 @@ Missing paths render as an empty string.
 
 ## Security
 
-The renderer performs no HTML escaping. Values from users, external APIs, or
-databases can create XSS when inserted into HTML.
+Double-brace values are HTML-escaped with `Bun.escapeHTML()`, so `<`, `>`, `&`,
+`"`, and `'` from users, external APIs, or databases render as text. Triple
+braces (`{{{value}}}`, `{{{this.field}}}`) output raw HTML and must only carry
+trusted content.
 
-Use only controlled content or apply an approved context-aware escaping layer.
-Do not treat this helper as a general-purpose safe HTML template engine.
+Escaping targets HTML text and quoted attribute values. It does not make values
+safe inside `<script>`, `<style>`, unquoted attributes, or `href="javascript:…"`
+URLs; validate those contexts separately.

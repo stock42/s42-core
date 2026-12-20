@@ -28,6 +28,11 @@ All notable changes to this project will be documented in this file.
 - **`Server.stop()`** awaits Bun's native `server.stop(force)` directly. The
   Bun 1.3.14 pending-counter workaround is removed.
 
+### Security
+
+- **`ViewTemplates` escapes HTML:** `{{value}}` and `{{this.field}}` are escaped
+  with `Bun.escapeHTML()`. Use `{{{value}}}` for trusted raw HTML.
+
 ### Fixed
 
 - **`Server` default `idleTimeout`:** the default was `300`, which Bun rejects

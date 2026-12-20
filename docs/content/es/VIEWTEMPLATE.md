@@ -23,6 +23,7 @@ Patrones soportados:
 - paths anidados como `{{user.name}}`
 - `{{#each list}} ... {{/each}}`
 - `{{this.field}}` dentro de each
+- `{{{key}}}` y `{{{this.field}}}` para HTML crudo confiable
 
 ## Ejemplo solo para el repositorio
 
@@ -50,9 +51,11 @@ Los paths inexistentes se renderizan como string vacío.
 
 ## Seguridad
 
-El renderer no escapa HTML. Valores provenientes de usuarios, APIs externas o
-bases de datos pueden producir XSS al insertarse en HTML.
+Los valores con doble llave se escapan con `Bun.escapeHTML()`, así que `<`,
+`>`, `&`, `"` y `'` provenientes de usuarios, APIs externas o bases de datos se
+muestran como texto. La triple llave (`{{{value}}}`, `{{{this.field}}}`)
+inserta HTML crudo y solo debe usarse con contenido confiable.
 
-Usar solamente contenido controlado o aplicar una capa aprobada de escaping
-contextual. No tratar este helper como un template engine HTML seguro de
-propósito general.
+El escape cubre texto HTML y atributos entre comillas. No protege valores dentro
+de `<script>`, `<style>`, atributos sin comillas ni URLs `href="javascript:…"`;
+esos contextos se validan aparte.

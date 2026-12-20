@@ -1660,8 +1660,8 @@ These are console-formatting helpers, not a replacement for `bun:test`.
 `src/Mailgun` and `src/ViewTemplates` are documented for repository maintainers
 only. They do not have supported package imports.
 
-`ViewTemplates` does not HTML-escape interpolated values. Never render
-untrusted content without an approved escaping strategy.
+`ViewTemplates` HTML-escapes `{{value}}` with `Bun.escapeHTML()`; `{{{value}}}`
+renders raw HTML and is only for trusted content.
 
 ## 10. Source-Audited Runtime Boundaries
 
