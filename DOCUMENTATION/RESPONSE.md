@@ -23,6 +23,7 @@ export.
 - `setCookie(name, value, options?): this` (defaults `path: '/'`,
   `httpOnly: true`, `sameSite: 'lax'`)
 - `deleteCookie(name, { path?, domain? }?): this`
+- `image(input, transform?, options?): Promise<Response>`
 
 Cookie helpers write to the request's `CookieMap`; `RouteControllers` turns the
 changes into `Set-Cookie` headers on the returned response, including
@@ -38,6 +39,26 @@ const create = new Controller('POST', '/items', async (_req, res) => {
 	return res.status(201).json({ ok: true })
 })
 ```
+
+## Images
+
+`image()` encodes an image with `Bun.Image` through
+[`ImageProcessor`](./IMAGE.md) and returns it with the current status and
+headers plus `Content-Type` and `Content-Length` for the produced format. It is
+asynchronous, so `await` or return its promise.
+
+```ts
+const avatar = new Controller('GET', '/avatar', async (_req, res) => {
+	return res.image(
+		Bun.file('./storage/avatar.jpg'),
+		{ width: 128, height: 128, format: 'webp' },
+		{ cacheControl: 'public, max-age=3600' },
+	)
+})
+```
+
+The third argument accepts `cacheControl`, `maxPixels`, and `autoOrient`. Image
+errors propagate; map them with `getImageErrorStatus()`.
 
 ## Content types
 

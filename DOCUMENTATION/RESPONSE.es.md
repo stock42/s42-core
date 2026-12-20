@@ -23,6 +23,7 @@ tipo de opciones del constructor no es un export nombrado de la raíz.
 - `setCookie(name, value, options?): this` (defaults `path: '/'`,
   `httpOnly: true`, `sameSite: 'lax'`)
 - `deleteCookie(name, { path?, domain? }?): this`
+- `image(input, transform?, options?): Promise<Response>`
 
 Los helpers de cookies escriben en el `CookieMap` del request; `RouteControllers`
 convierte los cambios en headers `Set-Cookie` del response devuelto, también en
@@ -39,6 +40,26 @@ const create = new Controller('POST', '/items', async (_req, res) => {
 	return res.status(201).json({ ok: true })
 })
 ```
+
+## Imágenes
+
+`image()` codifica una imagen con `Bun.Image` a través de
+[`ImageProcessor`](./IMAGE.es.md) y la devuelve con el status y los headers
+actuales más `Content-Type` y `Content-Length` del formato producido. Es
+asíncrono: hacé `await` o devolvé la promesa.
+
+```ts
+const avatar = new Controller('GET', '/avatar', async (_req, res) => {
+	return res.image(
+		Bun.file('./storage/avatar.jpg'),
+		{ width: 128, height: 128, format: 'webp' },
+		{ cacheControl: 'public, max-age=3600' },
+	)
+})
+```
+
+El tercer argumento acepta `cacheControl`, `maxPixels` y `autoOrient`. Los
+errores de imagen se propagan; mapealos con `getImageErrorStatus()`.
 
 ## Tipos de contenido
 

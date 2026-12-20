@@ -21,6 +21,7 @@ S42-Core is a Bun-first TypeScript framework for:
 - Convention-based, module-oriented service composition.
 - Distributed domain events through Redis or SQS adapters.
 - MongoDB, Redis/Valkey, PostgreSQL, MySQL, and SQLite access.
+- Native image processing (resize, rotate, convert, placeholders) on `Bun.Image`.
 - Worker clustering, SSE, introspection, logging, and small runtime utilities.
 
 The package is ESM and ships its TypeScript source. The supported package
@@ -39,6 +40,7 @@ boundary is the root export map in `package.json`, backed by `src/index.ts`.
 | Data            | `MongoClient`, `RedisClient`, `SQL`, `SQLite`, `Dependencies`                                                                      |
 | Runtime         | `Cluster`, `SSE`, `CoreStats`                                                                                                      |
 | Markdown        | `markdownToHTML`, `markdownToANSI`, `MarkdownStream`, `isSafeMarkdownUrl`, `DEFAULT_MARKDOWN_PROTOCOLS`                            |
+| Images          | `ImageProcessor`, `ImageError`, `isImageError`, `getImageErrorStatus`                                                              |
 | Logging/testing | `logger`, `setLogLevel`, `getLogLevel`, `setLogSink`, `Test`                                                                       |
 
 The root entrypoint also exports these public type families:
@@ -57,6 +59,8 @@ The root entrypoint also exports these public type families:
 - Event input, payload, adapter, and event registry contracts.
 - `TypeSSEventToSend`.
 - `MarkdownHTMLOptions`, `MarkdownANSIOptions`, `MarkdownParserOptions`.
+- Image input, load, transform, result, response, query-limit, negotiation,
+  format, and error-code types.
 
 ### 2.2 Internal repository utilities
 
@@ -794,6 +798,7 @@ method/path pairs and sorts them by path and method.
 - `redirect(url): Response`
 - `setCookie(name, value, options?): this` (defaults `path: '/'`,
   `httpOnly: true`, `sameSite: 'lax'`) and `deleteCookie(name, options?)`
+- `image(input, transform?, options?): Promise<Response>` (see 9.8)
 
 ```ts
 return res.status(201).json({ ok: true })
@@ -1740,6 +1745,55 @@ for terminals and logs (`{ colors: false }` for plain text). `Res.markdown()`
 and `SSE.sendMarkdown()` use `markdownToHTML`. Full reference:
 `DOCUMENTATION/MARKDOWN.md`.
 
+### 9.8 Images (`ImageProcessor`)
+
+`ImageProcessor` wraps Bun 1.5's native `Bun.Image` (no Sharp or other native
+add-on). See [IMAGE](./IMAGE.md) for the full contract.
+
+```ts
+import { Controller, ImageProcessor, getImageErrorStatus } from 's42-core'
+
+export default new Controller('GET', '/thumb/:id', async (req, res) => {
+	const { params, query, headers } = req as {
+		params: Record<string, string>
+		query: Record<string, string>
+		headers: Headers
+	}
+	if (!/^[a-z0-9]+$/.test(params.id ?? '')) return res.status(400).json({ error: 'id' })
+	try {
+		const options = ImageProcessor.parseQuery(query, { maxWidth: 1600 })
+		options.format ??= ImageProcessor.negotiateFormat(headers)
+		res.setHeader('Vary', 'Accept')
+		return await res.image(Bun.file(`./storage/${params.id}.jpg`), options, {
+			cacheControl: 'public, max-age=86400',
+		})
+	} catch (error) {
+		return res
+			.status(getImageErrorStatus(error))
+			.json({ error: (error as Error).message })
+	}
+})
+```
+
+Behavior:
+
+- Inputs: path string, bytes, `Blob`, `Bun.file()`, `Bun.s3.file()`, uploaded
+  `File`, or an existing `Bun.Image`. Format is sniffed from bytes.
+- Defaults: `maxPixels` 40 MP (Bun's own default is ~268 MP), EXIF
+  auto-orient on, `parseQuery` dimension limit 4096. Change them with
+  `ImageProcessor.configure()`.
+- Transform: `width`/`height` (one side keeps aspect ratio, both default to
+  `fit: 'inside'`), `fit`, `withoutEnlargement`, `filter`, `rotate` (multiples
+  of 90), `flip`, `flop`, `brightness`, `saturation`, `format`, `quality`,
+  `lossless`, `progressive`, `maxBytes`, PNG options, `fallbackFormat`.
+- AVIF/HEIC cannot be encoded on Linux; `transform`, `toBlob`, `toResponse`,
+  `write`, `dataUrl`, and `res.image()` fall back to WebP unless
+  `fallbackFormat: false`. `negotiateFormat()` skips unavailable formats.
+- Errors: `getImageErrorStatus()` maps invalid options to 400, unsupported
+  output to 406, too many pixels to 413, unknown/undecodable input to 415.
+- `res.image()` keeps the `Res` status and headers and adds `Content-Type` and
+  `Content-Length`.
+
 ## 10. Source-Audited Runtime Boundaries
 
 These details are easy to miss from method signatures and are part of the
@@ -1836,6 +1890,9 @@ current implementation contract.
   controller request does not carry `signal`.
 - `Res` snapshots headers/status into each newly created Web `Response`; later
   mutations do not change an already returned response.
+- `ImageProcessor` path-string inputs read the filesystem. Validate names before
+  building paths. Decoding costs about 4 bytes per pixel; keep `maxPixels` low
+  for untrusted uploads.
 
 ## 11. Production Review Checklist
 
@@ -1939,6 +1996,7 @@ Component documents:
 - [WEBSOCKETS](./WEBSOCKETS.md)
 - [MODULES](./MODULES.md)
 - [STATIC ROUTES](./STATIC_ROUTES.md)
+- [IMAGE](./IMAGE.md)
 - [CLUSTER](./CLUSTER.md)
 - [EVENTSDOMAIN](./EVENTSDOMAIN.md)
 - [REDISDB](./REDISDB.md)

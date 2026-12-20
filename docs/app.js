@@ -217,6 +217,16 @@ const docsCatalog = [
 		},
 	},
 	{
+		id: 'IMAGE',
+		category: 'operations',
+		file: 'IMAGE.md',
+		title: { en: 'Images', es: 'Imágenes' },
+		description: {
+			en: 'Native Bun.Image resize, conversion, format negotiation, uploads, and error mapping.',
+			es: 'Resize nativo con Bun.Image, conversión, negociación de formato, uploads y errores.',
+		},
+	},
+	{
 		id: 'SSE',
 		category: 'operations',
 		file: 'SSE.md',

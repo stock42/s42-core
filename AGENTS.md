@@ -12,7 +12,7 @@ Su objetivo es ofrecer una base común para construir APIs y servicios con:
 - carga dinámica de módulos por convención.
 
 ## Stack
-- Runtime principal: **Bun** (APIs usadas: `Bun.serve`, `Bun.spawn`, `Bun.Glob`, `Bun.sleep`, `Bun.randomUUIDv7`, `Bun.RedisClient`, `Bun.SQL`, `bun:sqlite`)
+- Runtime principal: **Bun** (APIs usadas: `Bun.serve`, `Bun.spawn`, `Bun.Glob`, `Bun.sleep`, `Bun.randomUUIDv7`, `Bun.RedisClient`, `Bun.SQL`, `bun:sqlite`, `Bun.Image`)
 - Lenguaje: **TypeScript** (ESM, `moduleResolution: bundler`, `strict`)
 - HTTP: Web Standard `Request/Response` + capa propia (`Server`, `RouteControllers`, `Controller`, `Res`)
 - Eventos: `EventsDomain` con adaptadores Redis y SQS (`@aws-sdk/client-sqs`)
@@ -38,6 +38,7 @@ Su objetivo es ofrecer una base común para construir APIs y servicios con:
   - `MongoDB/` y `MongoDBStorage/`: acceso y storage helpers.
   - `RedisDB/`: cliente Redis con cache/hash/pubsub.
   - `Dependencies/`: contenedor DI estático.
+  - `Image/`: `ImageProcessor` sobre `Bun.Image` (resize, conversión, negociación de formato, `Res.image()`).
   - `Mailgun/`, `ViewTemplates/`, `Test/`: utilidades complementarias.
 - Convención de eventos en `EventsDomain`: `A.B.C` en mayúsculas; módulo inferido desde el primer segmento.
 - Estado actual: el backlog de mejoras y deuda técnica vive en `STATUS.md` (priorizado por criticidad 1–5).

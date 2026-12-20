@@ -1,4 +1,11 @@
 import { markdownToHTML, type MarkdownHTMLOptions } from '../Markdown'
+import {
+	ImageProcessor,
+	type ImageInput,
+	type ImageLoadOptions,
+	type ImageResponseOptions,
+	type ImageTransformOptions,
+} from '../Image'
 
 type TypeResponseConstructor = {
 	headers?: Record<string, string>
@@ -108,5 +115,23 @@ export class Res {
 			status: this.httpStatus,
 			headers: { ...this.headers },
 		})
+	}
+
+	/**
+	 * Encode an image with `Bun.Image` and return it with the current status
+	 * and headers plus `Content-Type`/`Content-Length` for the output format.
+	 */
+	public async image(
+		input: ImageInput,
+		options: ImageTransformOptions = {},
+		responseOptions: Pick<ImageResponseOptions, 'cacheControl'> & ImageLoadOptions = {},
+	): Promise<Response> {
+		const { cacheControl, ...loadOptions } = responseOptions
+		return ImageProcessor.toResponse(
+			input,
+			options,
+			{ status: this.httpStatus, headers: { ...this.headers }, cacheControl },
+			loadOptions,
+		)
 	}
 }

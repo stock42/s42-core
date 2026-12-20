@@ -153,6 +153,7 @@ del paquete.
 | Seguridad     | `createCsrfHook`, `generateCsrfToken`, `verifyCsrfToken`, `CsrfError`                                                                |
 | Datos         | `MongoClient`, `RedisClient`, `SQL`, `SQLite`, `SQLError`, `isSQLError`, `Dependencies`                                              |
 | Runtime       | `Cluster`, `SSE`, `CoreStats`                                                                                                        |
+| Imágenes      | `ImageProcessor`, `ImageError`, `isImageError`, `getImageErrorStatus` (`Bun.Image` nativo)                                           |
 | Logging/tests | `logger`, `setLogLevel`, `getLogLevel`, `setLogSink`, `Test`                                                                         |
 
 El paquete también exporta desde su entrypoint los tipos TypeScript de módulos,
@@ -183,6 +184,7 @@ Referencias en español:
   [MONGODB.es](./DOCUMENTATION/MONGODB.es.md),
   [SQL.es](./DOCUMENTATION/SQL.es.md) y
   [SQLITE.es](./DOCUMENTATION/SQLITE.es.md)
+- Imágenes: [IMAGE.es](./DOCUMENTATION/IMAGE.es.md)
 - Utilidades: [SSE.es](./DOCUMENTATION/SSE.es.md),
   [CORESTATS.es](./DOCUMENTATION/CORESTATS.es.md),
   [DEPENDENCIES.es](./DOCUMENTATION/DEPENDENCIES.es.md),
