@@ -315,8 +315,7 @@ try {
 ```
 
 `stop(false)` stops accepting new work and waits for in-flight HTTP requests
-and sockets. `stop(true)` forces active work closed. S42-Core accounts for Bun
-1.3.14 WebSocket stop/pending-counter behavior with its own connection registry.
+and sockets. `stop(true)` forces active work closed.
 
 `getWebSocketControllersStats()` and `CoreStats.webSockets` expose registered
 paths and active counts only. They do not expose topics, IPs, headers, payloads,

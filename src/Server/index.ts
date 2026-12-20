@@ -81,7 +81,7 @@ export class Server {
 		const {
 			port = 0,
 			clustering = false,
-			idleTimeout = 300,
+			idleTimeout = 255,
 			maxRequestBodySize = 1000000,
 			error,
 			hooks = [],
@@ -281,47 +281,7 @@ export class Server {
 			return
 		}
 
-		const activeConnectionsAtStop = this.webSocketControllers?.getActiveConnections() ?? 0
-		const pendingWebSocketsAtStop = server.pendingWebSockets
-		let nativeStopSettled = false
-		let nativeStopError: unknown
-		const nativeStop = server.stop(force)
-		void nativeStop.then(
-			() => {
-				nativeStopSettled = true
-			},
-			error => {
-				nativeStopError = error
-				nativeStopSettled = true
-			},
-		)
-
-		// Bun 1.3.14 can leave stop(false) pending after clients disconnect and
-		// can retain a stale pendingWebSockets count after a server-initiated
-		// close. The framework registry is authoritative for forced shutdown;
-		// the native handle still performs the actual stop in every branch.
-		const canAwaitNativeForceStop =
-			force && (activeConnectionsAtStop > 0 || pendingWebSocketsAtStop === 0)
-
-		if (canAwaitNativeForceStop) {
-			await nativeStop
-		} else {
-			await sleep(0)
-			while (
-				this.server === server &&
-				!nativeStopSettled &&
-				(server.pendingRequests > 0 ||
-					(force ?
-						(this.webSocketControllers?.getActiveConnections() ?? 0) > 0
-					:	server.pendingWebSockets > 0))
-			) {
-				await sleep(10)
-			}
-		}
-
-		if (nativeStopError) {
-			throw nativeStopError
-		}
+		await server.stop(force)
 
 		if (this.server === server) {
 			server.unref()

@@ -3,7 +3,7 @@ export type WebSocketData = Record<string, unknown>
 export type WebSocketPeer<TData extends WebSocketData> = Bun.ServerWebSocket<TData>
 
 export type WebSocketMessage = Parameters<
-	Bun.WebSocketHandler<WebSocketData>['message']
+	NonNullable<Bun.WebSocketHandler<WebSocketData>['message']>
 >[1]
 
 export type WebSocketPingData = Parameters<
@@ -28,17 +28,10 @@ export type WebSocketUpgradeAccept<TData extends WebSocketData> = {
 }
 
 export type WebSocketUpgradeResult<TData extends WebSocketData> =
-	| WebSocketUpgradeAccept<TData>
-	| Response
+	WebSocketUpgradeAccept<TData> | Response
 
 export type WebSocketErrorPhase =
-	| 'upgrade'
-	| 'open'
-	| 'message'
-	| 'drain'
-	| 'close'
-	| 'ping'
-	| 'pong'
+	'upgrade' | 'open' | 'message' | 'drain' | 'close' | 'ping' | 'pong'
 
 export type WebSocketErrorContext<TData extends WebSocketData> = {
 	phase: WebSocketErrorPhase

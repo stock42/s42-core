@@ -311,8 +311,7 @@ try {
 ```
 
 `stop(false)` deja de aceptar trabajo y espera requests HTTP y sockets activos.
-`stop(true)` fuerza el cierre. S42-Core contempla el comportamiento de stop y
-contador pendiente de WebSockets de Bun 1.3.14 mediante su registro propio.
+`stop(true)` fuerza el cierre.
 
 `getWebSocketControllersStats()` y `CoreStats.webSockets` exponen solamente
 paths y cantidades activas. No exponen topics, IPs, headers, payloads ni

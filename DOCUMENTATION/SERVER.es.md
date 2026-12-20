@@ -36,7 +36,7 @@ await server.start({
 | ---------------------- | -----------------: | ------------------------------------------------------- |
 | `port`                 |                `0` | Puerto del listener; el contrato TypeScript lo requiere |
 | `clustering`           |            `false` | Se pasa a Bun como `reusePort`                          |
-| `idleTimeout`          |              `300` | Idle timeout de conexión de Bun                         |
+| `idleTimeout`          |              `255` | Idle timeout de conexión de Bun                         |
 | `maxRequestBodySize`   |        `1_000_000` | Máximo de bytes del request body                        |
 | `hooks`                |               `[]` | Hooks globales de rutas                                 |
 | `RouteControllers`     |            ninguno | Mapa de rutas y callback fallback                       |
@@ -49,9 +49,8 @@ await server.start({
 Sin `RouteControllers` ni una entrada coincidente de `StaticRoutes`, todo
 request HTTP que no sea un upgrade recibe un `404` en texto plano.
 
-El default de source para `idleTimeout` del listener HTTP continúa en `300`.
-Bun 1.3.14 solamente acepta valores hasta `255`, por lo que en el runtime
-soportado la aplicación debe pasar hoy un valor válido explícito como `120`. El
+El `idleTimeout` del listener HTTP tiene default `255` segundos, el máximo que
+acepta Bun. El
 handler WebSocket tiene otro `idleTimeout` dentro de `WebSocketControllers`.
 
 ## Comportamiento en runtime
@@ -122,9 +121,8 @@ console.info(server.getURL())
 - Para shutdown WebSocket graceful, llamar `closeWebSockets(1001, reason)`,
   iniciar `stop()` y usar un timeout de aplicación que pueda llamar
   `stop(true)`.
-- S42-Core contempla promises de stop y contadores WebSocket pendientes
-  obsoletos de Bun 1.3.14 mediante su registro propio; el handle nativo sigue
-  realizando el stop real.
+- `stop()` espera directamente el `server.stop(force)` nativo de Bun; el
+  workaround de contadores pendientes de Bun 1.3.14 se quitó al exigir Bun 1.5.
 - El constructor instala un listener `message` sobre el proceso y no expone un
   método para removerlo.
 - Un server worker en cluster debe usar `clustering: true` para habilitar

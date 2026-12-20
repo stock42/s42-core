@@ -10,7 +10,7 @@ when you need the exact contract or current limitations.
 bun add s42-core
 ```
 
-S42-Core requires Bun 1.3 or newer and exposes its public API from the package
+S42-Core requires Bun 1.5 or newer and exposes its public API from the package
 root:
 
 ```ts

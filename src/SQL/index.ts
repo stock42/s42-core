@@ -82,8 +82,7 @@ export class SQL {
 			})
 		} else {
 			const driverOptions = config.driverOptions as
-				| Bun.SQL.PostgresOrMySQLOptions
-				| undefined
+				Bun.SQL.PostgresOrMySQLOptions | undefined
 			const frameworkOwnedOptions = FRAMEWORK_OWNED_DRIVER_OPTIONS.filter(
 				option => driverOptions?.[option] !== undefined,
 			)

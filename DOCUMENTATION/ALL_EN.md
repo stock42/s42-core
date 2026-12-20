@@ -2,7 +2,7 @@
 
 Last reviewed against all `src/` files: 2026-08-06
 Package baseline: `s42-core@3.0.14`
-Runtime requirement: Bun `>=1.3.0`
+Runtime requirement: Bun `>=1.5.0`
 
 This document is the primary technical overview of the repository. It describes
 the behavior implemented by `src/`, not an aspirational API.
@@ -527,7 +527,7 @@ Options and defaults:
 | ---------------------- | ---------------------: | -------------------------------------------------------- |
 | `port`                 |         `0` at runtime | Bun listener port; TypeScript contract requires a number |
 | `clustering`           |                `false` | Passed to Bun as `reusePort`                             |
-| `idleTimeout`          |                  `300` | Bun idle timeout                                         |
+| `idleTimeout`          |                  `255` | Bun idle timeout                                         |
 | `maxRequestBodySize`   |            `1_000_000` | Maximum request body bytes                               |
 | `hooks`                |                   `[]` | Global route hooks                                       |
 | `RouteControllers`     |                   none | Router and route-map source                              |
@@ -539,9 +539,8 @@ Options and defaults:
 
 Without `RouteControllers` or a matching `StaticRoutes` entry, non-upgrade HTTP
 requests receive plain-text `404` responses.
-The source default for listener `idleTimeout` is `300`, while Bun 1.3.14 rejects
-values above `255`; pass an explicit supported value such as `120` on that
-runtime. WebSocket idle timeout is a separate registry option.
+The listener `idleTimeout` defaults to `255` seconds, the maximum Bun accepts.
+WebSocket idle timeout is a separate registry option.
 
 Security note: the built-in error handler includes the error message and stack
 in an HTML response. Production services should pass a sanitizing `error`
@@ -564,8 +563,7 @@ Helpers:
 
 Publication and subscription counts are process-local. `publish()` and
 `subscriberCount()` throw outside the started lifecycle. `stop(false)` is
-graceful; `stop(true)` forces active work. The wrapper accounts for Bun 1.3.14
-WebSocket stop/pending-counter behavior while still invoking the native stop.
+graceful; `stop(true)` forces active work. Both await Bun's native stop.
 
 Before calling Bun, `Server` merges native controller routes with the static
 registry. An exact `GET`/`HEAD` collision throws with controller and static
@@ -1666,8 +1664,8 @@ current implementation contract.
   `Upgrade: websocket`; a non-upgrade request follows normal HTTP behavior.
 - WebSocket authorization is independent of HTTP hooks and module `mws`.
 - `closeWebSockets()` tracks framework-upgraded sockets. `stop(false)` is
-  graceful and `stop(true)` is forced; S42-Core works around Bun 1.3.14 native
-  stop promises/pending counters without exposing the complete native handle.
+  graceful and `stop(true)` is forced; both await Bun's native stop without
+  exposing the complete native handle.
 - WebSocket pub/sub, metrics, and registries are local to each worker.
 
 ### 10.3 Event delivery
@@ -1753,8 +1751,6 @@ current implementation contract.
 - After hooks cannot alter the controller response.
 - `RouteControllers` CORS headers are fixed and permissive.
 - The default server error page exposes stack details.
-- The source `Server.idleTimeout` default is `300`, but Bun 1.3.14 accepts at
-  most `255`; pass an explicit supported value until that default is changed.
 - HTTP hooks do not run for WebSocket and native pub/sub is process-local.
 - Static files do not run through HTTP hooks or middleware. Their pathname
   inventory changes only after module/server reload.

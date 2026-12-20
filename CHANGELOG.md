@@ -4,8 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- **Bun 1.5 baseline:** `engines.bun` is now `>=1.5.0`, `packageManager` is
+  `bun@1.5.0`, and `@types/bun` is `^1.5.0`. Type and formatting fixes keep
+  `typecheck` and `lint` green against the 1.5 type definitions.
+- **`Server.stop()`** awaits Bun's native `server.stop(force)` directly. The
+  Bun 1.3.14 pending-counter workaround is removed.
+
 ### Fixed
 
+- **`Server` default `idleTimeout`:** the default was `300`, which Bun rejects
+  (maximum `255`), so `start()` without an explicit value threw. It is now `255`.
 - **SQL on Bun 1.4+:** parameterized queries built by the `SQL` wrapper
   (`insert`, filtered `select`, `update`, `delete`, transactions, `RETURNING`,
   and `onConflict`) failed with `ERR_INVALID_ARG_VALUE` because Bun.SQL now

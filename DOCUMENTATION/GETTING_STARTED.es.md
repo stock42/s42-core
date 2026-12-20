@@ -10,7 +10,7 @@ cada componente para consultar el contrato exacto y sus límites actuales.
 bun add s42-core
 ```
 
-S42-Core requiere Bun 1.3 o superior y expone su API pública desde la raíz del
+S42-Core requiere Bun 1.5 o superior y expone su API pública desde la raíz del
 paquete:
 
 ```ts

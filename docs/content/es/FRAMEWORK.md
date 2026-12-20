@@ -13,7 +13,7 @@ asistidos por AI.
 
 ## Requisitos
 
-- Bun `>=1.3.0`
+- Bun `>=1.5.0`
 - Proyectos TypeScript/ESM
 - Redis/Valkey, MongoDB, PostgreSQL, MySQL, SQLite o SQS solamente cuando se usa
   el componente correspondiente

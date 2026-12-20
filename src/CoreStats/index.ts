@@ -17,11 +17,7 @@ export type CoreStatsEndpoint = ControllerStatsEndpoint
 export type CoreStatsWebSockets = WebSocketControllersStats
 export type CoreStatsStaticRoutes = StaticRoutesStats
 export type CoreStatsCommand =
-	| 'free -m'
-	| 'df -h'
-	| 'uptime'
-	| 'who'
-	| 'cpupower frequency-info'
+	'free -m' | 'df -h' | 'uptime' | 'who' | 'cpupower frequency-info'
 
 export type CoreStatsCommandResult = {
 	command: CoreStatsCommand

@@ -265,7 +265,7 @@ describe('WebSocketControllers', () => {
 		const socket = createFakeSocket(upgradeData ?? {})
 		const handler = sockets.getHandler()
 		await handler.open?.(socket as never)
-		await handler.message(socket as never, Buffer.from('hello'))
+		await handler.message?.(socket as never, Buffer.from('hello'))
 		await handler.drain?.(socket as never)
 		await handler.ping?.(socket as never, Buffer.from('one'))
 		await handler.pong?.(socket as never, Buffer.from('two'))
@@ -339,7 +339,7 @@ describe('WebSocketControllers', () => {
 		const handler = sockets.getHandler()
 
 		await handler.open?.(socket as never)
-		await handler.message(socket as never, 'secret')
+		await handler.message?.(socket as never, 'secret')
 
 		expect(closeCalls).toEqual([[1011, 'Internal server error']])
 	})

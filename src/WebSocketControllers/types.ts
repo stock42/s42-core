@@ -12,5 +12,4 @@ export type WebSocketServerOptions = Pick<
 >
 
 export type WebSocketUpgradeDispatchResult =
-	| { matched: false; response?: never }
-	| { matched: true; response?: Response }
+	{ matched: false; response?: never } | { matched: true; response?: Response }

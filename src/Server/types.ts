@@ -1,13 +1,5 @@
 export type ValidMethods =
-	| 'GET'
-	| 'POST'
-	| 'PUT'
-	| 'DELETE'
-	| 'OPTIONS'
-	| 'PATCH'
-	| 'OPTIONS'
-	| 'HEAD'
-	| '*'
+	'GET' | 'POST' | 'PUT' | 'DELETE' | 'OPTIONS' | 'PATCH' | 'OPTIONS' | 'HEAD' | '*'
 
 export type TypeHook = {
 	method: ValidMethods

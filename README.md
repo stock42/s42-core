@@ -13,7 +13,7 @@ engineering workflows.
 
 ## Requirements
 
-- Bun `>=1.3.0`
+- Bun `>=1.5.0`
 - TypeScript/ESM projects
 - Redis/Valkey, MongoDB, PostgreSQL, MySQL, SQLite, or SQS only when the
   corresponding component is used
