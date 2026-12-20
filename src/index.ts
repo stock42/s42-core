@@ -129,3 +129,11 @@ export type {
 	EventsAdapter,
 	TypeEvent,
 } from './EventsDomain/types.d'
+export {
+	createCsrfHook,
+	generateCsrfToken,
+	verifyCsrfToken,
+	CsrfError,
+	type CsrfOptions,
+	type CsrfHookOptions,
+} from './Security/csrf'

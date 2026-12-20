@@ -19,6 +19,14 @@ tipo de opciones del constructor no es un export nombrado de la raíz.
 - `html(data): Response`
 - `text(data): Response`
 - `redirect(url): Response`
+- `setCookie(name, value, options?): this` (defaults `path: '/'`,
+  `httpOnly: true`, `sameSite: 'lax'`)
+- `deleteCookie(name, { path?, domain? }?): this`
+
+Los helpers de cookies escriben en el `CookieMap` del request; `RouteControllers`
+convierte los cambios en headers `Set-Cookie` del response devuelto, también en
+redirects. Un `Res` creado fuera de `RouteControllers` lanza error en estas
+llamadas.
 
 ## Ejemplo
 

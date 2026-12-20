@@ -19,6 +19,13 @@ export.
 - `html(data): Response`
 - `text(data): Response`
 - `redirect(url): Response`
+- `setCookie(name, value, options?): this` (defaults `path: '/'`,
+  `httpOnly: true`, `sameSite: 'lax'`)
+- `deleteCookie(name, { path?, domain? }?): this`
+
+Cookie helpers write to the request's `CookieMap`; `RouteControllers` turns the
+changes into `Set-Cookie` headers on the returned response, including
+redirects. A `Res` created outside `RouteControllers` throws on these calls.
 
 ## Example
 

@@ -1,13 +1,50 @@
 type TypeResponseConstructor = {
 	headers?: Record<string, string>
+	cookies?: Bun.CookieMap
 }
 
 export class Res {
 	private headers: Record<string, string> = {}
 	private httpStatus: number = 200
+	private readonly cookies: Bun.CookieMap | undefined
 
-	constructor({ headers }: TypeResponseConstructor) {
+	constructor({ headers, cookies }: TypeResponseConstructor) {
 		this.headers = headers ?? {}
+		this.cookies = cookies
+	}
+
+	/**
+	 * Sets a cookie sent back as `Set-Cookie`. Defaults: `path: '/'`,
+	 * `httpOnly: true`, `sameSite: 'lax'`. Available inside RouteControllers.
+	 */
+	public setCookie(name: string, value: string, options: Bun.CookieInit = {}): this {
+		this.requireCookies('setCookie').set({
+			path: '/',
+			httpOnly: true,
+			sameSite: 'lax',
+			...options,
+			name,
+			value,
+		})
+		return this
+	}
+
+	/** Expires a cookie in the client. */
+	public deleteCookie(
+		name: string,
+		options: Pick<Bun.CookieInit, 'path' | 'domain'> = {},
+	): this {
+		this.requireCookies('deleteCookie').delete({ path: '/', ...options, name })
+		return this
+	}
+
+	private requireCookies(operation: string): Bun.CookieMap {
+		if (!this.cookies) {
+			throw new Error(
+				`Res.${operation}() requires a response created by RouteControllers.`,
+			)
+		}
+		return this.cookies
 	}
 
 	public status(status: number): this {

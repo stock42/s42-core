@@ -8,6 +8,7 @@ import {
 	type RouteCheckResult,
 	type TypeRoutesMapCache,
 	type TypeRequestInternalObject,
+	type TypeRequestServer,
 } from './types.d.js'
 
 export class RouteControllers {
@@ -194,7 +195,16 @@ export class RouteControllers {
 		return queryParams
 	}
 
-	private async getRequestObject(req: Request): Promise<TypeRequestInternalObject> {
+	private resolveRealIp(req: Request, socketIp: string | null): string {
+		const forwarded = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+		return forwarded || req.headers.get('cf-connecting-ip')?.trim() || socketIp || '::1'
+	}
+
+	private async getRequestObject(
+		req: Request,
+		server?: TypeRequestServer,
+		cookies: Bun.CookieMap = new Bun.CookieMap(req.headers.get('cookie') ?? ''),
+	): Promise<TypeRequestInternalObject> {
 		const url = new URL(req.url)
 		const contentType = req.headers.get('content-type')?.toLowerCase() ?? ''
 		const isFormData =
@@ -211,13 +221,17 @@ export class RouteControllers {
 		}
 
 		const body = req.method !== 'GET' && !isFormData ? await this.getJSONBody(req) : {}
+		const ip = server?.requestIP(req)?.address ?? null
 
 		return {
 			headers: req.headers,
-			realIp:
-				req.headers.get('x-forwarded-for') ||
-				req.headers.get('cf-connecting-ip') ||
-				'::1',
+			realIp: this.resolveRealIp(req, ip),
+			ip,
+			cookies,
+			signal: req.signal,
+			setTimeout: (seconds: number) => {
+				server?.timeout(req, seconds)
+			},
 			query: this.getQueryParams(url.search),
 			body,
 			url: url.pathname,
@@ -243,8 +257,14 @@ export class RouteControllers {
 
 	private hookError(err: unknown): Response {
 		const message = err instanceof Error ? err.message : 'Hook execution failed'
+		const explicitStatus =
+			err && typeof err === 'object' && 'status' in err ? Number(err.status) : NaN
 		const isAuthError = /(token|auth|unauthoriz|forbidden)/i.test(message)
-		const status = isAuthError ? 401 : 500
+		const status =
+			Number.isInteger(explicitStatus) && explicitStatus >= 400 && explicitStatus <= 599 ?
+				explicitStatus
+			: isAuthError ? 401
+			: 500
 
 		return new Response(
 			JSON.stringify({
@@ -323,11 +343,38 @@ export class RouteControllers {
 		return ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS', 'HEAD'].includes(method)
 	}
 
+	/** Appends `Set-Cookie` headers for cookies changed during the request. */
+	private applyCookies(response: Response, cookies: Bun.CookieMap): Response {
+		const setCookies = cookies.toSetCookieHeaders()
+		if (!setCookies.length || !(response instanceof Response)) {
+			return response
+		}
+
+		try {
+			for (const value of setCookies) {
+				response.headers.append('Set-Cookie', value)
+			}
+			return response
+		} catch {
+			// Immutable headers (e.g. Response.redirect()): copy into a new response.
+			const headers = new Headers(response.headers)
+			for (const value of setCookies) {
+				headers.append('Set-Cookie', value)
+			}
+			return new Response(response.body, {
+				status: response.status,
+				statusText: response.statusText,
+				headers,
+			})
+		}
+	}
+
 	private async dispatchRoute(
 		req: Request,
 		callback: (req: any, res: Res) => void | Promise<void> | Response | Promise<Response>,
 		hooks: TypeHook[],
 		params: Record<string, string> = {},
+		server?: TypeRequestServer,
 	): Promise<Response> {
 		this.setHeaders()
 		if (req.method === 'OPTIONS') {
@@ -337,9 +384,10 @@ export class RouteControllers {
 			})
 		}
 
-		const request = await this.getRequestObject(req)
+		const cookies = new Bun.CookieMap(req.headers.get('cookie') ?? '')
+		const request = await this.getRequestObject(req, server, cookies)
 		request.params = params
-		const response = new Res({ headers: this.headers })
+		const response = new Res({ headers: this.headers, cookies })
 
 		const url = new URL(req.url)
 		const matchedHooks = this.matchHooks(hooks, req.method, url.pathname)
@@ -364,13 +412,19 @@ export class RouteControllers {
 			logger.error('Error executing after hooks:', hookError)
 		}
 
-		return finalResponse
+		return this.applyCookies(finalResponse, cookies)
 	}
 
 	public getRoutes(
 		hooks: TypeHook[],
-	): Record<string, Record<string, (req: Request) => Promise<Response>>> {
-		const routes: Record<string, Record<string, (req: Request) => Promise<Response>>> = {}
+	): Record<
+		string,
+		Record<string, (req: Request, server?: TypeRequestServer) => Promise<Response>>
+	> {
+		const routes: Record<
+			string,
+			Record<string, (req: Request, server?: TypeRequestServer) => Promise<Response>>
+		> = {}
 
 		for (const [routeKey, callback] of Object.entries(this.routesMapCache)) {
 			const [method, ...pathParts] = routeKey.split(':')
@@ -384,9 +438,12 @@ export class RouteControllers {
 				routes[routePath] = {}
 			}
 
-			routes[routePath][method] = async (req: Request): Promise<Response> => {
+			routes[routePath][method] = async (
+				req: Request,
+				server?: TypeRequestServer,
+			): Promise<Response> => {
 				const params = this.getParamsFromRequest(req)
-				return this.dispatchRoute(req, callback, hooks, params)
+				return this.dispatchRoute(req, callback, hooks, params, server)
 			}
 		}
 
@@ -394,13 +451,13 @@ export class RouteControllers {
 	}
 
 	public getCallback(hooks: TypeHook[]): TypeReturnCallback {
-		return async (req: Request): Promise<Response> => {
+		return async (req: Request, server?: TypeRequestServer): Promise<Response> => {
 			try {
 				const url = new URL(req.url)
 				const resultCheckPath = this.checkRoute(`${req.method}:${url.pathname}`)
 				if (resultCheckPath.exists) {
 					const callback = this.routesMapCache[resultCheckPath.key]
-					return this.dispatchRoute(req, callback, hooks, resultCheckPath.params)
+					return this.dispatchRoute(req, callback, hooks, resultCheckPath.params, server)
 				}
 
 				return this.notFound()

@@ -147,6 +147,7 @@ Only exports from [`src/index.ts`](./src/index.ts) are supported package imports
 | HTTP/realtime   | `Server`, `RouteControllers`, `Controller`, `Res`, `WebSocketController`, `WebSocketControllers`, controller/static statistics |
 | Modules         | `Modules`, `Module`, `Model`, `Service`, `Controllers`, `getModulesStats`, static module/route contracts                       |
 | Events          | `EventsDomain`, `RedisEventsAdapter`, `RedisStreamsEventsAdapter`, `SQSEventsAdapter`                                          |
+| Security        | `createCsrfHook`, `generateCsrfToken`, `verifyCsrfToken`, `CsrfError`                                                          |
 | Data            | `MongoClient`, `RedisClient`, `SQL`, `SQLite`, `SQLError`, `isSQLError`, `Dependencies`                                        |
 | Runtime         | `Cluster`, `SSE`, `CoreStats`                                                                                                  |
 | Logging/testing | `logger`, `setLogLevel`, `getLogLevel`, `setLogSink`, `Test`                                                                   |

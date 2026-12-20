@@ -44,6 +44,10 @@ Los callbacks reciben un objeto del framework, no el `Request` Web crudo:
 {
 	headers: Headers
 	realIp: string
+	ip: string | null
+	cookies: Bun.CookieMap
+	signal: AbortSignal
+	setTimeout: (seconds: number) => void
 	query: Record<string, string>
 	body: Record<string, unknown>
 	url: string
@@ -63,11 +67,21 @@ Detalles de parseo:
 - Los valores de query conservan `=`, decodifican percent escapes y, ante claves
   repetidas, prevalece el último valor. Las keys de query no se decodifican. Un
   percent escape inválido lanza y se convierte en el response fallback `500`.
-- `realIp` confía primero en `x-forwarded-for`, luego en `cf-connecting-ip` y
-  finalmente usa `::1`.
-- No se incluyen el request crudo ni `Request.signal`.
+- `realIp` usa la primera entrada de `x-forwarded-for`, luego `cf-connecting-ip`,
+  luego la dirección del socket que da `server.requestIP()` de Bun y por último
+  `::1`.
+- `ip` es solo la dirección del socket (sin headers), o `null` si no se conoce.
+- `cookies` es un `CookieMap` de Bun armado con el header `Cookie`. Las cookies
+  que se setean o borran ahí (o con `res.setCookie()` / `res.deleteCookie()`)
+  vuelven como headers `Set-Cookie`, también en redirects y rutas fallback.
+- `signal` aborta cuando el cliente se desconecta; pasarlo a trabajo cancelable.
+- `setTimeout(seconds)` cambia el idle timeout del servidor para este request
+  (`server.timeout()` de Bun); `0` lo desactiva, por ejemplo para exportaciones
+  largas.
+- No se incluye el request crudo.
 
-Confiar en headers de IP reenviados solamente detrás de un proxy controlado.
+Confiar en headers de IP reenviados solamente detrás de un proxy controlado; si
+no, usar `ip`.
 
 ## Hooks globales
 
@@ -87,8 +101,37 @@ Semántica actual:
   `TypeHook` lo tipa como Web `Response`.
 - El pipeline avanza automáticamente aunque un hook no llame a `next()`.
 - Retornar un `Response` no corta ni reemplaza la respuesta de la ruta.
-- Un error lanzado en `before` devuelve JSON con status `401` si su mensaje
-  coincide con token/auth/unauthorized/forbidden; los demás devuelven `500`.
+- Un error lanzado en `before` devuelve JSON. Si el error tiene un `status`
+  numérico (400–599) se usa ese; si no, `401` cuando el mensaje coincide con
+  token/auth/unauthorized/forbidden y `500` para los demás.
+
+## Protección CSRF
+
+`createCsrfHook({ secret, header?, methods?, path?, maxAge?, sessionId? })`
+devuelve un hook global `before` basado en `Bun.CSRF` nativo. Los requests
+`POST`, `PUT`, `PATCH` o `DELETE` (configurable con `methods`) deben mandar un
+token válido en `x-csrf-token` (configurable con `header`); si no, la ruta
+responde `403` (`CsrfError`).
+
+```ts
+import { createCsrfHook, generateCsrfToken } from 's42-core'
+
+const secret = process.env.CSRF_SECRET!
+
+await server.start({
+	port: 3000,
+	RouteControllers: router,
+	hooks: [createCsrfHook({ secret, path: '/api/*' })],
+})
+
+// Entregar un token al cliente, por ejemplo desde un handler GET:
+const token = generateCsrfToken({ secret, sessionId: session.id })
+```
+
+- Usar el mismo `secret` en todos los workers y reinicios.
+- `sessionId` ata el token a una sesión o usuario; el hook lo recibe con su
+  opción `sessionId(req)`.
+- `verifyCsrfToken(token, options)` se exporta para flujos propios.
 - Un error de `after` se registra y se conserva la respuesta del controlador.
 - Los hooks `after` no pueden modificar el response ya construido.
 

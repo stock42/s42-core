@@ -44,6 +44,10 @@ Controller callbacks receive a framework object, not the raw Web `Request`:
 {
 	headers: Headers
 	realIp: string
+	ip: string | null
+	cookies: Bun.CookieMap
+	signal: AbortSignal
+	setTimeout: (seconds: number) => void
 	query: Record<string, string>
 	body: Record<string, unknown>
 	url: string
@@ -62,10 +66,18 @@ Parsing details:
 - Query values preserve embedded `=`, decode percent escapes, and use the last
   value for repeated keys. Query keys themselves are not decoded. A malformed
   percent escape throws and becomes the fallback `500` response.
-- `realIp` trusts `x-forwarded-for`, then `cf-connecting-ip`, then uses `::1`.
-- The raw request and `Request.signal` are not included.
+- `realIp` uses the first `x-forwarded-for` entry, then `cf-connecting-ip`, then
+  the socket address from Bun's `server.requestIP()`, then `::1`.
+- `ip` is the socket peer address only (no headers), or `null` when unknown.
+- `cookies` is a Bun `CookieMap` parsed from the `Cookie` header. Cookies set or
+  deleted on it (or through `res.setCookie()` / `res.deleteCookie()`) are sent
+  back as `Set-Cookie` headers, also on redirects and fallback routes.
+- `signal` aborts when the client disconnects; pass it to cancellable work.
+- `setTimeout(seconds)` overrides the server idle timeout for this request
+  (Bun's `server.timeout()`); `0` disables it, for example for long exports.
+- The raw request is not included.
 
-Only trust forwarded IP headers behind a controlled proxy.
+Only trust forwarded IP headers behind a controlled proxy; otherwise use `ip`.
 
 ## Global hooks
 
@@ -85,8 +97,37 @@ Current hook semantics:
   types it as Web `Response`.
 - The pipeline auto-advances when a hook does not call `next()`.
 - Returning a `Response` does not short-circuit or replace the route response.
-- A thrown `before` error returns JSON with status `401` when its message
-  matches token/auth/unauthorized/forbidden; other errors return `500`.
+- A thrown `before` error returns JSON. An error with a numeric `status`
+  (400–599) uses it; otherwise status `401` when its message matches
+  token/auth/unauthorized/forbidden, and `500` for other errors.
+
+## CSRF protection
+
+`createCsrfHook({ secret, header?, methods?, path?, maxAge?, sessionId? })`
+returns a global `before` hook backed by Bun's native `Bun.CSRF`. Requests with
+`POST`, `PUT`, `PATCH`, or `DELETE` (configurable through `methods`) must send a
+valid token in `x-csrf-token` (configurable through `header`); otherwise the
+route answers `403` (`CsrfError`).
+
+```ts
+import { createCsrfHook, generateCsrfToken } from 's42-core'
+
+const secret = process.env.CSRF_SECRET!
+
+await server.start({
+	port: 3000,
+	RouteControllers: router,
+	hooks: [createCsrfHook({ secret, path: '/api/*' })],
+})
+
+// Hand a token to the client, e.g. from a GET handler:
+const token = generateCsrfToken({ secret, sessionId: session.id })
+```
+
+- Use the same `secret` in every worker and restart.
+- `sessionId` binds a token to a session or user; supply the same id on verify
+  through the hook's `sessionId(req)` option.
+- `verifyCsrfToken(token, options)` is exported for custom flows.
 - A thrown `after` error is logged and the controller response is kept.
 - After hooks cannot modify the already-created response.
 

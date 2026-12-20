@@ -140,7 +140,7 @@ export class Server {
 						return upgraded.response
 					}
 
-					return callback(request)
+					return callback(request, bunServer)
 				},
 			})
 			this.webSocketControllers = WebSocketControllers
@@ -148,7 +148,7 @@ export class Server {
 			this.server = serve<WebSocketData, string>({
 				...baseOptions,
 				routes: httpRoutes,
-				fetch: async request => callback(request),
+				fetch: async (request, bunServer) => callback(request, bunServer),
 			})
 			this.webSocketControllers = undefined
 		}
@@ -170,7 +170,7 @@ export class Server {
 
 			for (const [method, handler] of Object.entries(handlers)) {
 				const httpMethod = method as Bun.Serve.HTTPMethod
-				routeHandlers[httpMethod] = request => handler(request)
+				routeHandlers[httpMethod] = (request, bunServer) => handler(request, bunServer)
 			}
 
 			routes[path] = routeHandlers
@@ -203,7 +203,7 @@ export class Server {
 
 	private composeWebSocketRoutes(
 		httpRoutes: HTTPServerRoutes,
-		fallback: (request: Request) => Promise<Response>,
+		fallback: (request: Request, server?: ServerBun<WebSocketData>) => Promise<Response>,
 		webSocketControllers: WebSocketControllers,
 	): ServerRoutes {
 		const routes: ServerRoutes = {}

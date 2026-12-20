@@ -18,6 +18,17 @@ All notable changes to this project will be documented in this file.
   EventsDomain rethrows local handler failures to them.
 - `bun run test:redis` runs the stream suite against `S42_REDIS_TEST_URL`.
 
+- **Request helpers:** the normalized controller request adds `ip` (socket
+  address from `server.requestIP()`), `cookies` (Bun `CookieMap`), `signal`
+  (client disconnect), and `setTimeout(seconds)` (`server.timeout()`).
+  `realIp` now uses only the first `x-forwarded-for` entry and falls back to the
+  socket address before `::1`.
+- **Cookies:** `res.setCookie()` / `res.deleteCookie()` and changes to
+  `req.cookies` are sent as `Set-Cookie`, including on redirects.
+- **CSRF:** `createCsrfHook()`, `generateCsrfToken()`, `verifyCsrfToken()`, and
+  `CsrfError` over Bun's native `Bun.CSRF`. Hook errors with a numeric `status`
+  now use it.
+
 ### Changed
 
 - **`RedisClient.counter()`** is a single atomic `INCR` (it used `EXISTS` +

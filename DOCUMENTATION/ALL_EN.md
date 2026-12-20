@@ -35,6 +35,7 @@ boundary is the root export map in `package.json`, backed by `src/index.ts`.
 | HTTP/realtime   | `Server`, `RouteControllers`, `Controller`, `Res`, `WebSocketController`, `WebSocketControllers`, HTTP/WebSocket/static statistics |
 | Modules         | `Modules`, `Module`, `Model`, `Service`, `Controllers`, `getModulesStats` and static module/route contracts                        |
 | Events          | `EventsDomain`, `RedisEventsAdapter`, `RedisStreamsEventsAdapter`, `SQSEventsAdapter`                                              |
+| Security        | `createCsrfHook`, `generateCsrfToken`, `verifyCsrfToken`, `CsrfError`                                                              |
 | Data            | `MongoClient`, `RedisClient`, `SQL`, `SQLite`, `Dependencies`                                                                      |
 | Runtime         | `Cluster`, `SSE`, `CoreStats`                                                                                                      |
 | Logging/testing | `logger`, `setLogLevel`, `getLogLevel`, `setLogSink`, `Test`                                                                       |
@@ -658,6 +659,10 @@ Handlers receive this framework object, not the raw Web `Request`:
 {
 	headers: Headers
 	realIp: string
+	ip: string | null
+	cookies: Bun.CookieMap
+	signal: AbortSignal
+	setTimeout: (seconds: number) => void
 	query: Record<string, string>
 	body: Record<string, unknown>
 	url: string
@@ -673,10 +678,37 @@ Parsing behavior:
 - `multipart/form-data` and URL-encoded bodies are parsed once.
 - Query values are decoded, values containing `=` are preserved, and the last
   repeated key wins.
-- `realIp` trusts `x-forwarded-for`, then `cf-connecting-ip`, then falls back to
-  `::1`; only trust these headers behind a controlled proxy.
-- The normalized object does not currently expose the raw request or its abort
-  signal.
+- `realIp` uses the first `x-forwarded-for` entry, then `cf-connecting-ip`, then
+  the socket address (`server.requestIP()`), then `::1`; only trust these
+  headers behind a controlled proxy. `ip` is the socket address alone.
+- `cookies` is a Bun `CookieMap`; changes (and `res.setCookie()` /
+  `res.deleteCookie()`) are sent back as `Set-Cookie`.
+- `signal` aborts on client disconnect. `setTimeout(seconds)` overrides the idle
+  timeout for the request (`0` disables it).
+- The normalized object does not expose the raw request.
+
+#### CSRF protection
+
+`createCsrfHook({ secret, header?, methods?, path?, maxAge?, sessionId? })`
+returns a global `before` hook backed by Bun's native `Bun.CSRF`. `POST`, `PUT`,
+`PATCH`, and `DELETE` requests (configurable) must carry a valid token in
+`x-csrf-token` (configurable), otherwise the route answers `403`.
+
+```ts
+const secret = process.env.CSRF_SECRET!
+
+await server.start({
+	port: 3000,
+	RouteControllers: router,
+	hooks: [createCsrfHook({ secret, path: '/api/*' })],
+})
+
+// Hand a token to the client, e.g. in a GET handler:
+const token = generateCsrfToken({ secret, sessionId: session.id })
+```
+
+`verifyCsrfToken(token, options)` is exported for custom flows. Use the same
+`secret` in every worker; pass `sessionId` to bind tokens to a session.
 
 #### Global hooks
 
@@ -693,8 +725,9 @@ Current semantics:
 - The pipeline auto-advances even when a hook does not call `next()`.
 - Returning a `Response` from a hook does not replace or short-circuit the route
   response.
-- A thrown `before` error returns JSON. Messages containing token/auth/
-  unauthorized/forbidden are mapped to `401`; other errors map to `500`.
+- A thrown `before` error returns JSON. An error with a numeric `status`
+  (400–599) uses it; otherwise messages containing token/auth/unauthorized/
+  forbidden map to `401` and other errors to `500`.
 - A thrown `after` error is logged and the controller response is retained.
 - After hooks cannot currently replace or mutate the already-built response.
 
@@ -754,6 +787,8 @@ method/path pairs and sorts them by path and method.
 - `html(string): Response`
 - `text(string): Response`
 - `redirect(url): Response`
+- `setCookie(name, value, options?): this` (defaults `path: '/'`,
+  `httpOnly: true`, `sameSite: 'lax'`) and `deleteCookie(name, options?)`
 
 ```ts
 return res.status(201).json({ ok: true })

@@ -150,6 +150,7 @@ del paquete.
 | HTTP/realtime | `Server`, `RouteControllers`, `Controller`, `Res`, `WebSocketController`, `WebSocketControllers`, estadísticas de controllers/static |
 | Módulos       | `Modules`, `Module`, `Model`, `Service`, `Controllers`, `getModulesStats`, contratos de módulos/rutas estáticas                      |
 | Eventos       | `EventsDomain`, `RedisEventsAdapter`, `RedisStreamsEventsAdapter`, `SQSEventsAdapter`                                                |
+| Seguridad     | `createCsrfHook`, `generateCsrfToken`, `verifyCsrfToken`, `CsrfError`                                                                |
 | Datos         | `MongoClient`, `RedisClient`, `SQL`, `SQLite`, `SQLError`, `isSQLError`, `Dependencies`                                              |
 | Runtime       | `Cluster`, `SSE`, `CoreStats`                                                                                                        |
 | Logging/tests | `logger`, `setLogLevel`, `getLogLevel`, `setLogSink`, `Test`                                                                         |
