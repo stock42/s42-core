@@ -8,6 +8,9 @@ import {
 	getStaticRoutesStats,
 	StaticRoutesRegistry,
 } from './index'
+import { Controller } from '../Controller'
+import { RouteControllers } from '../RouteControllers'
+import { Server } from '../Server'
 
 describe('StaticRoutesRegistry', () => {
 	let fixtureDir = ''
@@ -98,6 +101,26 @@ describe('StaticRoutesRegistry', () => {
 		)
 		expect(conditional.status).toBe(304)
 		expect(await conditional.text()).toBe('')
+
+		const etag = css.headers.get('etag')
+		expect(etag).toMatch(/^W\/"[0-9a-f]+-[0-9a-f]+"$/)
+		expect(css.headers.get('accept-ranges')).toBe('bytes')
+		const byETag = await routeMap['/admin/assets/app.css'].GET(
+			new Request('http://localhost/admin/assets/app.css', {
+				headers: { 'If-None-Match': `"other", ${etag}` },
+			}),
+		)
+		expect(byETag.status).toBe(304)
+		expect(byETag.headers.get('etag')).toBe(etag)
+		const staleETag = await routeMap['/admin/assets/app.css'].GET(
+			new Request('http://localhost/admin/assets/app.css', {
+				headers: {
+					'If-None-Match': '"other"',
+					'If-Modified-Since': css.headers.get('last-modified') ?? '',
+				},
+			}),
+		)
+		expect(staleETag.status).toBe(200)
 
 		const redirect = await routeMap['/admin'].GET(
 			new Request('http://localhost/admin?theme=dark'),
@@ -228,5 +251,48 @@ describe('StaticRoutesRegistry', () => {
 				publicDirectory: duplicatePublic,
 			}),
 		).rejects.toThrow('use the same path "/"')
+	})
+})
+
+describe('static files through Bun.serve', () => {
+	test('answer Range requests and coexist with a catch-all controller', async () => {
+		const fixture = await mkdtemp(join(tmpdir(), 's42-core-static-range-'))
+		const publicDirectory = join(fixture, 'public')
+		await mkdir(publicDirectory, { recursive: true })
+		await writeFile(join(publicDirectory, 'index.html'), '0123456789')
+
+		const registry = new StaticRoutesRegistry()
+		await registry.addModule({
+			name: 'site',
+			version: '1.0.0',
+			path: '/',
+			publicDirectory,
+		})
+
+		const server = new Server()
+		await server.start({
+			port: 0,
+			StaticRoutes: registry,
+			RouteControllers: new RouteControllers([
+				new Controller('*', '/*', (_req, res) => res.text('fallback')),
+			]),
+		})
+		const base = server.getURL()!.replace(/\/$/, '')
+
+		try {
+			const partial = await fetch(`${base}/index.html`, {
+				headers: { Range: 'bytes=2-4' },
+			})
+			expect(partial.status).toBe(206)
+			expect(partial.headers.get('content-range')).toBe('bytes 2-4/10')
+			expect(await partial.text()).toBe('234')
+
+			expect(await (await fetch(`${base}/`)).text()).toBe('0123456789')
+			expect(await (await fetch(`${base}/missing`)).text()).toBe('fallback')
+		} finally {
+			await server.stop(true)
+			clearStaticRoutesStats()
+			await rm(fixture, { recursive: true, force: true })
+		}
 	})
 })

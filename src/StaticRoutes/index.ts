@@ -345,18 +345,22 @@ export class StaticRoutesRegistry implements StaticRoutes {
 				}
 
 				const lastModified = stats.mtime.toUTCString()
-				if (isNotModified(request, stats.mtimeMs)) {
+				const etag = createWeakETag(stats.size, stats.mtimeMs)
+				if (isNotModified(request, stats.mtimeMs, etag)) {
 					return new Response(null, {
 						status: 304,
-						headers: { 'Last-Modified': lastModified },
+						headers: { 'Last-Modified': lastModified, ETag: etag },
 					})
 				}
 
+				// Bun answers `Range` requests for file bodies natively (206/416).
 				const file = Bun.file(filePath)
 				return new Response(file, {
 					headers: {
 						'Content-Type': file.type || 'application/octet-stream',
 						'Last-Modified': lastModified,
+						ETag: etag,
+						'Accept-Ranges': 'bytes',
 					},
 				})
 			} catch (error) {
@@ -427,7 +431,21 @@ function toPublicPath(path: string): string {
 	return path.replaceAll('\\', '/')
 }
 
-function isNotModified(request: Request, modifiedAt: number): boolean {
+function createWeakETag(size: number, modifiedAt: number): string {
+	return `W/"${size.toString(16)}-${Math.floor(modifiedAt).toString(16)}"`
+}
+
+function isNotModified(request: Request, modifiedAt: number, etag: string): boolean {
+	const ifNoneMatch = request.headers.get('if-none-match')
+	if (ifNoneMatch) {
+		// RFC 9110: If-None-Match takes precedence and uses weak comparison.
+		const opaque = etag.replace(/^W\//, '')
+		return ifNoneMatch
+			.split(',')
+			.map(tag => tag.trim())
+			.some(tag => tag === '*' || tag.replace(/^W\//, '') === opaque)
+	}
+
 	const header = request.headers.get('if-modified-since')
 	if (!header) {
 		return false

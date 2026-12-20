@@ -367,6 +367,7 @@ Each file becomes an exact encoded `GET`/`HEAD` URL under the manifest `path`.
 An `index.html` also serves its directory URL and creates a query-preserving
 `308` redirect from the slashless path. Files use lazy `Bun.file()` bodies,
 native streaming/ranges and MIME/length headers, plus framework
+`Accept-Ranges`, weak `ETag`/`If-None-Match`, and
 `Last-Modified`/`If-Modified-Since` handling. Content changes are visible on the
 next request; pathname additions, renames, or removals require a module reload
 and server restart/reload.

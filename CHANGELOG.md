@@ -38,6 +38,10 @@ All notable changes to this project will be documented in this file.
   `CsrfError` over Bun's native `Bun.CSRF`. Hook errors with a numeric `status`
   now use it.
 
+- **Static file validators:** static routes send a weak `ETag` and
+  `Accept-Ranges: bytes`, and answer `304` for a matching `If-None-Match`
+  (which takes precedence over `If-Modified-Since`).
+
 ### Changed
 
 - **Native wildcard routing:** terminal wildcard paths (`/files/*`) and the `*`

@@ -125,11 +125,16 @@ to controllers or the normal fallback.
 Files are served with a fresh `Bun.file()` body per request rather than being
 buffered at startup. This provides Bun's streaming and native byte-range
 handling, including `206`/`416`, `Content-Range`, `Content-Length`, and MIME
-type detection. S42-Core also emits `Last-Modified` and returns `304` for a
-matching `If-Modified-Since` value. `HEAD` returns the same representation
-headers without a response body.
+type detection. S42-Core also emits `Accept-Ranges: bytes`, `Last-Modified`,
+and a weak `ETag` (`W/"<size>-<mtime>"`, both hex). It returns `304` when
+`If-None-Match` matches the `ETag` (weak comparison, `*` included) or, when no
+`If-None-Match` is sent, when `If-Modified-Since` is not older than the file.
+`HEAD` returns the same representation headers without a response body.
 
-This feature does not add framework-level `ETag`, `Cache-Control`, CORS, or
+A catch-all controller (`*` method or a `/*` path) never collides with static
+files: exact static routes take precedence over its wildcard-derived slots.
+
+This feature does not add framework-level `Cache-Control`, CORS, or
 `OPTIONS` behavior. Set deployment-specific cache and cross-origin policies in
 the serving or proxy layer when required.
 

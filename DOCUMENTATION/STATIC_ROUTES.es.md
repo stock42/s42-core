@@ -126,11 +126,17 @@ siguen disponibles para controllers o para el fallback normal.
 Los archivos se entregan con un body `Bun.file()` nuevo por request en vez de
 bufferizarse durante el inicio. Esto conserva el streaming y los rangos de
 bytes nativos de Bun, incluidos `206`/`416`, `Content-Range`, `Content-Length`
-y la detección del MIME type. S42-Core también emite `Last-Modified` y devuelve
-`304` cuando coincide `If-Modified-Since`. `HEAD` devuelve los mismos headers
-de representación sin response body.
+y la detección del MIME type. S42-Core también emite `Accept-Ranges: bytes`,
+`Last-Modified` y un `ETag` débil (`W/"<size>-<mtime>"`, ambos en hex). Devuelve
+`304` cuando `If-None-Match` coincide con el `ETag` (comparación débil, incluido
+`*`) o, si no se envía `If-None-Match`, cuando `If-Modified-Since` no es anterior
+al archivo. `HEAD` devuelve los mismos headers de representación sin body.
 
-Esta feature no agrega `ETag`, `Cache-Control`, CORS ni comportamiento
+Un controller catch-all (método `*` o path `/*`) nunca choca con archivos
+estáticos: las rutas estáticas exactas tienen prioridad sobre sus lugares
+derivados del wildcard.
+
+Esta feature no agrega `Cache-Control`, CORS ni comportamiento
 `OPTIONS` a nivel framework. Definir las políticas de cache y cross-origin
 específicas del despliegue en la capa de servicio o proxy cuando correspondan.
 
