@@ -150,6 +150,7 @@ Only exports from [`src/index.ts`](./src/index.ts) are supported package imports
 | Security        | `createCsrfHook`, `generateCsrfToken`, `verifyCsrfToken`, `CsrfError`                                                          |
 | Data            | `MongoClient`, `RedisClient`, `SQL`, `SQLite`, `SQLError`, `isSQLError`, `Dependencies`                                        |
 | Runtime         | `Cluster`, `SSE`, `CoreStats`                                                                                                  |
+| Images          | `ImageProcessor`, `ImageError`, `isImageError`, `getImageErrorStatus` (native `Bun.Image`)                                     |
 | Logging/testing | `logger`, `setLogLevel`, `getLogLevel`, `setLogSink`, `Test`                                                                   |
 
 The package also exports the TypeScript types declared by the root entrypoint,
@@ -180,6 +181,7 @@ Component references:
 - Data: [REDISDB](./DOCUMENTATION/REDISDB.md),
   [MONGODB](./DOCUMENTATION/MONGODB.md), [SQL](./DOCUMENTATION/SQL.md), and
   [SQLITE](./DOCUMENTATION/SQLITE.md)
+- Images: [IMAGE](./DOCUMENTATION/IMAGE.md)
 - Utilities: [SSE](./DOCUMENTATION/SSE.md),
   [CORESTATS](./DOCUMENTATION/CORESTATS.md),
   [DEPENDENCIES](./DOCUMENTATION/DEPENDENCIES.md),

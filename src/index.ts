@@ -26,6 +26,26 @@ export {
 	type MarkdownParserOptions,
 } from './Markdown'
 export {
+	ImageProcessor,
+	ImageError,
+	isImageError,
+	getImageErrorStatus,
+	type ImageDefaults,
+	type ImageErrorCode,
+	type ImageFilter,
+	type ImageFit,
+	type ImageFormat,
+	type ImageInput,
+	type ImageLoadOptions,
+	type ImageMetadata,
+	type ImageNegotiateOptions,
+	type ImageOutputFormat,
+	type ImageQueryLimits,
+	type ImageResponseOptions,
+	type ImageResult,
+	type ImageTransformOptions,
+} from './Image'
+export {
 	Server,
 	type ServerWebSocketPublishData,
 	type TypeServerConstructor,

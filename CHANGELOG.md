@@ -37,6 +37,16 @@ All notable changes to this project will be documented in this file.
 - **CSRF:** `createCsrfHook()`, `generateCsrfToken()`, `verifyCsrfToken()`, and
   `CsrfError` over Bun's native `Bun.CSRF`. Hook errors with a numeric `status`
   now use it.
+- **Images (`ImageProcessor`):** native image processing on Bun 1.5's
+  `Bun.Image`, with no native add-on. Load, inspect, resize, rotate, mirror,
+  adjust, and encode JPEG/PNG/WebP (AVIF/HEIC on macOS/Windows) from paths,
+  bytes, `Blob`, `Bun.file()`, `Bun.s3.file()`, or uploads. Adds a declarative
+  transform object, safe defaults (`maxPixels` 40 MP, EXIF auto-orient),
+  automatic WebP fallback where AVIF/HEIC cannot be encoded, `Accept`
+  negotiation, query-string parsing with limits, LQIP placeholders, and
+  `ImageError`/`isImageError`/`getImageErrorStatus`.
+- **`Res.image()`:** returns an encoded image `Response` that keeps the `Res`
+  status and headers and sets `Content-Type` and `Content-Length`.
 
 ### Changed
 
