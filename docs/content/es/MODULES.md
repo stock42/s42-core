@@ -77,11 +77,12 @@ types, models, controllers, eventos, WebSockets ni hooks. Los directorios
 ### `full`
 
 Importa todos los archivos TypeScript bajo `controllers/`, opcionalmente
-`websockets/` y opcionalmente `events/`. Cada archivo de controlador debe tener
+`websockets/`, `events/` y `cron/`. Cada archivo de controlador debe tener
 un default export compatible.
 
 `initialize` se espera después de la carga propia del tipo. Para `full`, el
-orden es controllers, controllers WebSocket, eventos e inicialización.
+orden es controllers, controllers WebSocket, eventos, inicialización y tareas
+cron.
 
 ### `static`
 
@@ -248,6 +249,40 @@ exports función de `emit.ts` se ignoran.
 
 Preferir mappings `EVENTS` explícitos para contratos estables.
 
+## Archivos cron
+
+Un módulo `full` puede programar tareas en proceso con `Bun.cron` nativo de Bun
+agregando archivos en `cron/`. Cada archivo exporta por default una tarea:
+
+```ts
+// modules/reports/cron/nightly.ts
+import type { CronTaskContext, CronTaskDefinition } from 's42-core'
+
+export default {
+	schedule: '0 3 * * *', // expresión de 5 campos o @hourly, @daily, ...
+	tz: 'UTC', // zona horaria IANA opcional; default: hora local del sistema
+	workers: 'first', // 'first' (default) o 'all'
+	handler: async ({ module, name, firedAt }: CronTaskContext) => {
+		await buildDailyReport(firedAt)
+	},
+} satisfies CronTaskDefinition
+```
+
+- Las tareas se programan después del `initialize` del módulo, así que pueden
+  usar los servicios que prepara. Un schedule inválido hace fallar `load()`
+  indicando módulo y archivo.
+- `enabled: false` omite la tarea.
+- `workers: 'first'` corre solo en el primer worker de `Cluster`
+  (`S42_WORKER_INDEX=0`) o en un proceso iniciado sin `Cluster`;
+  `workers: 'all'` corre en todos los procesos. Varias máquinas siguen corriendo
+  su propia copia: usar un lock distribuido si la tarea debe correr una sola vez
+  en total.
+- Bun nunca superpone ejecuciones de una misma tarea: la próxima se calcula
+  cuando el handler termina. Los errores del handler se registran.
+- Las tareas usan `unref()`, así que no mantienen vivo un proceso por sí solas.
+- `getCronJobs()` lista `{ module, name, schedule, tz, nextRun }`; `stopCron()`
+  detiene todas.
+
 ## API de instancia
 
 - `load()`
@@ -261,6 +296,8 @@ Preferir mappings `EVENTS` explícitos para contratos estables.
 - `getServices()`
 - `getModels()`
 - `getTypes()`
+- `getCronJobs()`
+- `stopCron()`
 
 `getModulesStats()` es un export independiente del paquete, no un método de
 instancia.

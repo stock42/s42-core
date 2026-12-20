@@ -6,7 +6,10 @@ import { type WebSocketData } from '../WebSocketController'
 import { type WebSocketControllers } from '../WebSocketControllers'
 
 import { type TypeHook } from './types.ts'
-import { type TypeCommandToWorkers } from '../Cluster/types.ts'
+import {
+	type TypeClusterIPCMessage,
+	type TypeCommandToWorkers,
+} from '../Cluster/types.ts'
 
 export type TypeServerConstructor = {
 	port: number
@@ -56,10 +59,10 @@ export class Server {
 	constructor() {
 		process.on('message', (message: unknown) => {
 			try {
-				if (typeof message !== 'string') {
+				const cmd = Server.parseClusterCommand(message)
+				if (!cmd) {
 					return
 				}
-				const cmd = JSON.parse(message) as TypeCommandToWorkers
 				if (cmd.command === 'start') {
 					this.startedFromCluster = true
 				}
@@ -324,7 +327,28 @@ export class Server {
 			logger.warn('sendMessageToWorkers called outside cluster worker context.')
 			return
 		}
-		process.send(`>>.<<|${message}`)
+		process.send({ s42: 'broadcast', message } satisfies TypeClusterIPCMessage)
+	}
+
+	/** Accepts structured Cluster commands and the legacy JSON-string form. */
+	private static parseClusterCommand(message: unknown): TypeCommandToWorkers | null {
+		if (typeof message === 'string') {
+			if (!message.startsWith('{')) {
+				return null
+			}
+			const parsed = JSON.parse(message) as Partial<TypeCommandToWorkers>
+			return typeof parsed.command === 'string' ? (parsed as TypeCommandToWorkers) : null
+		}
+
+		if (
+			typeof message === 'object' &&
+			message !== null &&
+			(message as { s42?: unknown }).s42 === 'command'
+		) {
+			return message as TypeCommandToWorkers
+		}
+
+		return null
 	}
 
 	public onMessageFromWorkers(callback: (message: string) => void) {

@@ -484,7 +484,26 @@ export async function onApproved(event: EventType) {
 }
 ```
 
-### 5.7 `Modules` API and current compatibility getters
+### 5.7 Cron files
+
+Full modules schedule in-process jobs with Bun's native `Bun.cron` through files
+under `cron/` that default-export `{ schedule, handler, tz?, enabled?, workers? }`:
+
+```ts
+export default {
+	schedule: '0 3 * * *',
+	tz: 'UTC',
+	handler: async ({ module, name, firedAt }) => buildDailyReport(firedAt),
+}
+```
+
+Tasks are scheduled after `initialize`; invalid schedules fail `load()`.
+`workers: 'first'` (default) runs only where `S42_WORKER_INDEX` is unset or `0`
+(set by `Cluster`); `workers: 'all'` runs in every process. Runs of one job never
+overlap, handler errors are logged, and jobs are unref'd. `getCronJobs()` lists
+scheduled tasks with `nextRun`; `stopCron()` stops them.
+
+### 5.8 `Modules` API and current compatibility getters
 
 Instance methods:
 
@@ -499,6 +518,7 @@ Instance methods:
 - `getServices()`
 - `getModels()`
 - `getTypes()`
+- `getCronJobs()`, `stopCron()`
 
 `getModulesStats()` is a standalone root export, not an instance method.
 
@@ -1551,20 +1571,28 @@ The cluster:
 - limits workers to available hardware concurrency;
 - spawns the current Bun executable;
 - can add Bun arguments and `--watch`;
-- broadcasts startup/name commands over IPC;
-- forwards worker broadcasts using the `>>.<<|` prefix;
+- sets `S42_WORKER_INDEX`, `S42_WORKER_COUNT`, and `S42_CLUSTER_NAME` in each
+  worker's environment;
+- sends startup/name commands as structured IPC objects (Bun `advanced`
+  serialization);
+- forwards worker broadcasts (`server.sendMessageToWorkers()`; the legacy
+  `>>.<<|` string prefix is still accepted);
+- restarts a worker that exits unexpectedly (`restartOnExit`, default `true`)
+  with exponential backoff from `restartDelayMs` (default `500`, capped at
+  30 s), up to `maxRestarts` (default `5`) per `restartWindowMs` (default
+  `60000`) for each worker slot;
 - kills workers when the parent receives `SIGINT` or `SIGTERM`.
 
 Public API:
 
 - `start`
+- `stop(signal?)` (kills workers, disables restarts, awaits exit)
 - `onWorkerMessage`
 - `sendMessageToWorkers`
 - `getCurrentFile`
 - `getCurrentWorkers`
 
-There is currently no public `Cluster.stop()` method, worker restart policy,
-readiness coordination, or rolling-restart mechanism. Worker servers must use
+There is no readiness coordination or rolling-restart mechanism. Worker servers must use
 `clustering: true` to enable Bun `reusePort`.
 
 Each upgraded WebSocket remains in one worker. Native topics,

@@ -75,12 +75,13 @@ models, controllers, events, WebSockets, or hooks. `controllers/`, `events/`,
 
 ### `full`
 
-Imports all TypeScript files under `controllers/`, optional `websockets/`, and
-optional `events/`. Every controller file is expected to have a compatible
+Imports all TypeScript files under `controllers/`, optional `websockets/`,
+optional `events/`, and optional `cron/`. Every controller file is expected to have a compatible
 default export.
 
 `initialize` is awaited after the type-specific load step. For `full`, the
-order is controllers, WebSocket controllers, events, then initialization.
+order is controllers, WebSocket controllers, events, initialization, then cron
+tasks.
 
 ### `static`
 
@@ -245,6 +246,38 @@ function exports in `emit.ts` are ignored.
 
 Prefer explicit `EVENTS` mappings for stable contracts.
 
+## Cron files
+
+A `full` module can schedule in-process jobs with Bun's native `Bun.cron` by
+adding files under `cron/`. Each file default-exports a task:
+
+```ts
+// modules/reports/cron/nightly.ts
+import type { CronTaskContext, CronTaskDefinition } from 's42-core'
+
+export default {
+	schedule: '0 3 * * *', // 5-field expression or @hourly, @daily, ...
+	tz: 'UTC', // optional IANA time zone; default: system local time
+	workers: 'first', // 'first' (default) or 'all'
+	handler: async ({ module, name, firedAt }: CronTaskContext) => {
+		await buildDailyReport(firedAt)
+	},
+} satisfies CronTaskDefinition
+```
+
+- Tasks are scheduled after the module's `initialize`, so they can use the
+  services it prepares. Invalid schedules fail `load()` with the module and file.
+- `enabled: false` skips the task.
+- `workers: 'first'` runs only in the first `Cluster` worker
+  (`S42_WORKER_INDEX=0`) or in a process started without `Cluster`;
+  `workers: 'all'` runs in every process. Several machines still run their own
+  copy: use a distributed lock when a job must run once globally.
+- Bun never overlaps runs of one job: the next fire time is computed after the
+  handler settles. Handler errors are logged.
+- Jobs are `unref()`'d, so they do not keep a process alive on their own.
+- `getCronJobs()` lists `{ module, name, schedule, tz, nextRun }`; `stopCron()`
+  stops every job.
+
 ## Instance API
 
 - `load()`
@@ -258,6 +291,8 @@ Prefer explicit `EVENTS` mappings for stable contracts.
 - `getServices()`
 - `getModels()`
 - `getTypes()`
+- `getCronJobs()`
+- `stopCron()`
 
 `getModulesStats()` is a standalone package export, not an instance method.
 

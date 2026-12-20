@@ -91,6 +91,47 @@ export const Controllers = z.array(
 
 export const Types = z.object(z.record(z.string(), z.any())).optional()
 
+/** Default export of a file in a full module's `cron/` directory. */
+export const CronTask = z.object({
+	/** 5-field cron expression or nickname (`@hourly`, `@daily`, ...). */
+	schedule: z.string().superRefine((schedule, context) => {
+		try {
+			Bun.cron.parse(schedule)
+		} catch (error) {
+			context.addIssue({
+				code: 'custom',
+				message: `Invalid cron schedule "${schedule}": ${error instanceof Error ? error.message : String(error)}`,
+			})
+		}
+	}),
+	handler: z.function(),
+	/** IANA time zone. Default: the system's local time zone. */
+	tz: z.string().optional(),
+	enabled: z.boolean().default(true),
+	/**
+	 * `first` (default) runs only in the first Cluster worker (or in a process
+	 * started outside Cluster); `all` runs in every process.
+	 */
+	workers: z.enum(['first', 'all']).default('first'),
+})
+
+export type CronTaskDefinition = z.input<typeof CronTask>
+
+export type CronTaskContext = {
+	module: string
+	name: string
+	schedule: string
+	firedAt: Date
+}
+
+export type ModuleCronJob = {
+	module: string
+	name: string
+	schedule: string
+	tz?: string
+	nextRun: Date | null
+}
+
 export type ModelType = z.infer<typeof Model>
 export type ServiceType = z.infer<typeof Service>
 export type ControllerType = z.infer<typeof Controllers>[number]
@@ -171,6 +212,7 @@ export class Modules {
 	private readonly models: ModelType[] = []
 	private readonly types: TypesType = undefined
 	private eventsDomain?: EventsDomain
+	private readonly cronJobs: Array<ModuleCronJob & { job: Bun.CronJob }> = []
 
 	private readonly path: string = './'
 	constructor(path: string, eventsDomain?: EventsDomain) {
@@ -211,6 +253,7 @@ export class Modules {
 			await this.loadWebSocketControllers(discovered.module, discovered.moduleFilePath)
 			await this.loadEvents(discovered.module, discovered.moduleFilePath)
 			await this.initializeModule(discovered.module)
+			await this.loadCron(discovered.module, discovered.moduleFilePath)
 		}
 
 		for (const discovered of staticModules) {
@@ -233,7 +276,7 @@ export class Modules {
 		this.trackModule(this.sharedModules, module)
 
 		const moduleDir = dirname(moduleFilePath)
-		const unsupportedShareDirs = ['controllers', 'events', 'mws', 'websockets']
+		const unsupportedShareDirs = ['controllers', 'events', 'mws', 'websockets', 'cron']
 
 		for (const dirName of unsupportedShareDirs) {
 			const fullDirPath = join(moduleDir, dirName)
@@ -262,7 +305,7 @@ export class Modules {
 		registerModuleStats(module)
 		this.trackModule(this.staticModules, module)
 
-		for (const dirName of ['controllers', 'events', 'mws', 'websockets']) {
+		for (const dirName of ['controllers', 'events', 'mws', 'websockets', 'cron']) {
 			const fullDirPath = join(moduleDir, dirName)
 			if (await this.directoryExists(fullDirPath)) {
 				logger.warn(
@@ -651,6 +694,66 @@ export class Modules {
 		)
 	}
 
+	private async loadCron(module: ModuleType, moduleFilePath: string): Promise<void> {
+		const cronDir = join(dirname(moduleFilePath), 'cron')
+		if (!(await this.directoryExists(cronDir))) {
+			return
+		}
+
+		const workerIndex = process.env.S42_WORKER_INDEX
+		const isFirstWorker = workerIndex === undefined || workerIndex === '0'
+		const files = await Array.fromAsync(new Glob('**/*.ts').scan(cronDir))
+
+		for (const file of files.sort()) {
+			const name = file.replaceAll('\\', '/').replace(/\.ts$/, '')
+			const cronModule = await import(this.toFileImportURL(join(cronDir, file)))
+			const parsed = CronTask.safeParse(cronModule.default)
+			if (!parsed.success) {
+				throw new Error(
+					`Invalid cron task ${module.name}@${module.version} cron/${file}: ${parsed.error.message}`,
+				)
+			}
+
+			const task = parsed.data
+			if (!task.enabled) {
+				logger.debug(`⏭️  Skipping disabled cron task ${module.name}/${name}`)
+				continue
+			}
+			if (task.workers === 'first' && !isFirstWorker) {
+				logger.debug(`⏭️  Cron task ${module.name}/${name} runs only in the first worker`)
+				continue
+			}
+
+			const handler = task.handler as (context: CronTaskContext) => unknown
+			const job = Bun.cron(
+				task.schedule,
+				async () => {
+					try {
+						await handler({
+							module: module.name,
+							name,
+							schedule: task.schedule,
+							firedAt: new Date(),
+						})
+					} catch (error) {
+						logger.error(`Cron task ${module.name}/${name} failed:`, error)
+					}
+				},
+				task.tz ? { tz: task.tz } : undefined,
+			).unref()
+
+			this.cronJobs.push({
+				module: module.name,
+				name,
+				schedule: task.schedule,
+				tz: task.tz,
+				nextRun: null,
+				job,
+			})
+			logger.debug(`⏰ Cron task ${module.name}/${name} scheduled (${task.schedule})`)
+		}
+	}
+
 	private async loadEvents(module: ModuleType, moduleFilePath: string) {
 		if (!this.eventsDomain) {
 			logger.warn('EventsDomain not configured. Skipping events registration.')
@@ -806,6 +909,24 @@ export class Modules {
 		}
 
 		collection.push(module)
+	}
+
+	/** Cron tasks scheduled by `load()`, with their next fire time. */
+	getCronJobs(): ModuleCronJob[] {
+		return this.cronJobs.map(({ module, name, schedule, tz }) => ({
+			module,
+			name,
+			schedule,
+			tz,
+			nextRun: Bun.cron.parse(schedule, Date.now(), tz ? { tz } : undefined),
+		}))
+	}
+
+	/** Stops every cron task scheduled by `load()`. */
+	stopCron(): void {
+		for (const { job } of this.cronJobs.splice(0)) {
+			job.stop()
+		}
 	}
 
 	getControllers(): Controller[] {

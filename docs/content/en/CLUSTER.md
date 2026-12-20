@@ -22,6 +22,11 @@ const cluster = new Cluster({
 - `maxCPU?: number` (capped at `navigator.hardwareConcurrency`)
 - `watchMode?: boolean`
 - `args?: string[]` (inserted as Bun arguments before `--watch` and the file)
+- `restartOnExit?: boolean` (default `true`)
+- `maxRestarts?: number` (default `5` per worker slot and window)
+- `restartWindowMs?: number` (default `60000`)
+- `restartDelayMs?: number` (default `500`; doubles per consecutive restart,
+  capped at 30 s)
 
 Pass a positive integer for `maxCPU`. An omitted or falsy `0` value selects all
 available CPUs; the constructor does not validate negative, fractional, or
@@ -30,6 +35,8 @@ non-finite values before using them as an array length.
 ## API
 
 - `start(file, fallback): void`
+- `stop(signal = 'SIGTERM'): Promise<void>` kills every worker, disables
+  restarts, and resolves once they exited
 - `onWorkerMessage(callback): void`
 - `sendMessageToWorkers(message): void`
 - `getCurrentFile(): string`
@@ -38,17 +45,38 @@ non-finite values before using them as an array length.
 `start()` avoids spawning a second set while tracked workers still have PIDs.
 The fallback receives synchronous setup errors.
 
+## Worker environment
+
+Each worker receives:
+
+- `S42_WORKER_INDEX`: slot number from `0` to `maxCPU - 1` (kept on restart);
+- `S42_WORKER_COUNT`: number of worker slots;
+- `S42_CLUSTER_NAME`: the cluster `name`.
+
+Module cron tasks with `workers: 'first'` run only where `S42_WORKER_INDEX` is
+`0`.
+
+## Restarts
+
+A worker that exits while the cluster is running is restarted in the same slot
+after `restartDelayMs`, doubling per consecutive restart up to 30 s. After
+`maxRestarts` exits within `restartWindowMs`, the slot stays down and an error is
+logged. `stop()`, `SIGINT`, and `SIGTERM` disable restarts.
+
 ## IPC contract
 
-The parent sends JSON commands:
+Workers are spawned with Bun's `advanced` IPC serialization. The parent sends
+structured commands `{ s42: 'command', command, message }`:
 
 - `start`
 - `setName`
 - `sendMessageToCluster`
 
-A worker can ask the parent to broadcast to all workers by sending a string with
-the `>>.<<|` prefix. Other worker messages are delivered to callbacks registered
-through `onWorkerMessage()`.
+`server.sendMessageToWorkers(message)` sends `{ s42: 'broadcast', message }` and
+the parent relays it to every live worker. A string with the legacy `>>.<<|`
+prefix is still accepted. Other worker messages are delivered to callbacks
+registered through `onWorkerMessage()`. Workers also accept the legacy JSON
+string commands.
 
 The worker-side helpers live on `Server`.
 
@@ -96,13 +124,11 @@ tracked workers when either signal arrives.
 
 Current limits:
 
-- no public `Cluster.stop()` method;
-- no automatic restart after worker exit;
 - no readiness or health coordination;
 - no rolling restart;
 - worker stdout/stderr/stdin inherit the parent.
-- broadcasts check only that the tracked worker array exists; they do not
-  filter exited workers or catch `Subprocess.send()` failures.
+- Bun 1.5 writes each IPC message immediately, which makes large bursts slower
+  than in 1.4; batch high-volume traffic instead of sending one message per item.
 
 Add external supervision, readiness checks, and a load-balancer policy for
 production high availability.

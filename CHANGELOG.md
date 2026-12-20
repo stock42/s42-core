@@ -21,6 +21,15 @@ All notable changes to this project will be documented in this file.
 - **`PostgresEventsAdapter`:** EventsDomain transport over LISTEN/NOTIFY for
   deployments without Redis. Long channel names are hashed to fit PostgreSQL's
   63-byte limit and oversized payloads reject.
+- **Module cron tasks:** full modules can declare `cron/*.ts` tasks
+  (`{ schedule, handler, tz?, enabled?, workers? }`) scheduled with Bun's native
+  in-process `Bun.cron`. `workers: 'first'` (default) runs only in the first
+  Cluster worker. `Modules.getCronJobs()` and `Modules.stopCron()` manage them.
+- **Cluster supervision:** workers that exit unexpectedly are restarted in the
+  same slot with exponential backoff (`restartOnExit`, `maxRestarts`,
+  `restartWindowMs`, `restartDelayMs`). `Cluster.stop()` kills workers and waits
+  for them. Workers receive `S42_WORKER_INDEX`, `S42_WORKER_COUNT`, and
+  `S42_CLUSTER_NAME`.
 - `bun run test:redis` runs the stream suite against `S42_REDIS_TEST_URL`.
 - **Markdown to HTML:** `markdownToHTML`, `markdownToANSI`, `MarkdownStream`,
   and `isSafeMarkdownUrl`, built on Bun's native `Bun.markdown`. HTML output is
@@ -59,6 +68,10 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- **Cluster IPC** uses Bun's `advanced` serialization with structured
+  `{ s42: 'command' | 'broadcast' }` messages instead of JSON strings and the
+  `>>.<<|` prefix (both legacy forms are still accepted). Broadcasts skip exited
+  workers and send failures are logged.
 - **Native wildcard routing:** terminal wildcard paths (`/files/*`) and the `*`
   method are served by Bun's router instead of the linear fallback matcher.
   Explicit controllers keep priority, and exact static files replace
