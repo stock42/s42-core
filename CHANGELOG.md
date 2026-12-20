@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **`bun build --compile` support for modules:** `new Modules(path, events, {
+  files: import.meta.glob('./modules/**/*.ts'), filesRoot: import.meta.dir })`
+  loads every module file from the bundled record, so compiled binaries no
+  longer depend on the source tree. Files now load in sorted order.
 - **Redis Streams:** `RedisClient` gains `streamAdd`, `streamEnsureGroup`,
   `streamReadGroup`, `streamRead`, `streamAck`, `streamClaimStale`,
   `streamLastId`, `streamLength`, and `streamTrim` over Bun 1.5's native stream

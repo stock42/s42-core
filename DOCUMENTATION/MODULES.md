@@ -116,7 +116,7 @@ security boundaries.
 ## Constructor
 
 ```ts
-const modules = new Modules('./modules', eventsDomain?)
+const modules = new Modules('./modules', eventsDomain?, options?)
 ```
 
 The constructor accepts a filesystem path, resolved relative to `process.cwd()`
@@ -134,6 +134,35 @@ All dynamic imports use `Bun.pathToFileURL()` so spaces, Unicode, `#`, and `%`
 in filesystem names are encoded correctly. This applies to manifests,
 middleware, controllers, WebSocket definitions, and events, including nested
 `events/**/emit.ts` files. Pass a filesystem path, not a `file://` URL.
+
+### Bundled and compiled apps (`bun build --compile`)
+
+A compiled binary has no module tree on disk to scan. Pass the module files
+through `import.meta.glob` so Bun bundles every file and `Modules` reads from
+that record instead of the filesystem:
+
+```ts
+// main.ts
+const modules = new Modules(import.meta.dir + '/modules', eventsDomain, {
+	files: import.meta.glob('./modules/**/*.ts'),
+	filesRoot: import.meta.dir, // the glob keys are relative to this file
+})
+await modules.load()
+```
+
+```bash
+bun build --compile ./main.ts --outfile server
+```
+
+- `files` maps paths to lazy loaders (`() => Promise<module>`). Keys are
+  resolved against `filesRoot`, which defaults to the modules path.
+- When `files` is set, discovery, controllers, WebSocket definitions, events,
+  cron tasks, and `mws/index.ts` all come from the record; files missing from it
+  are treated as absent.
+- `static` modules still serve `public/` from disk: ship that folder next to
+  the binary.
+- Without `files`, the loader scans the disk as before. Files are now loaded in
+  sorted order in both modes.
 
 ## Controller metadata
 

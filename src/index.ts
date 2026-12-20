@@ -132,6 +132,8 @@ export {
 	type CronTaskDefinition,
 	type CronTaskContext,
 	type ModuleCronJob,
+	type ModuleFileLoader,
+	type ModulesOptions,
 	type ModelType,
 	type ModulesStats,
 	type ServiceType,

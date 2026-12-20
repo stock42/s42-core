@@ -117,7 +117,7 @@ seguridad.
 ## Constructor
 
 ```ts
-const modules = new Modules('./modules', eventsDomain?)
+const modules = new Modules('./modules', eventsDomain?, options?)
 ```
 
 El constructor recibe una ruta del sistema de archivos, resuelta respecto de
@@ -137,6 +137,36 @@ correctamente espacios, Unicode, `#` y `%` en los nombres. Esto cubre
 manifiestos, middleware, controladores, definiciones WebSocket y eventos,
 incluidos los archivos anidados `events/**/emit.ts`. Pasar una ruta del sistema
 de archivos, no una URL `file://`.
+
+### Apps empaquetadas y compiladas (`bun build --compile`)
+
+Un binario compilado no tiene el árbol de módulos en disco para escanear. Pasar
+los archivos con `import.meta.glob` para que Bun los incluya y `Modules` los lea
+de ese registro en lugar del sistema de archivos:
+
+```ts
+// main.ts
+const modules = new Modules(import.meta.dir + '/modules', eventsDomain, {
+	files: import.meta.glob('./modules/**/*.ts'),
+	filesRoot: import.meta.dir, // las claves del glob son relativas a este archivo
+})
+await modules.load()
+```
+
+```bash
+bun build --compile ./main.ts --outfile server
+```
+
+- `files` asocia rutas con loaders diferidos (`() => Promise<module>`). Las
+  claves se resuelven respecto de `filesRoot`, que por defecto es la ruta de
+  módulos.
+- Con `files`, el descubrimiento, los controladores, las definiciones
+  WebSocket, los eventos, las tareas cron y `mws/index.ts` salen del registro;
+  lo que no esté en él se considera inexistente.
+- Los módulos `static` siguen sirviendo `public/` desde disco: distribuir esa
+  carpeta junto al binario.
+- Sin `files`, el loader escanea el disco como antes. En ambos modos los
+  archivos se cargan ahora en orden alfabético.
 
 ## Metadata de controlador
 

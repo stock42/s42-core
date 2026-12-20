@@ -522,6 +522,13 @@ Instance methods:
 
 `getModulesStats()` is a standalone root export, not an instance method.
 
+Constructor: `new Modules(path, eventsDomain?, { files?, filesRoot? })`. For
+`bun build --compile` binaries pass `files: import.meta.glob('./modules/**/*.ts')`
+and `filesRoot: import.meta.dir`; the loader then reads manifests, controllers,
+WebSocket definitions, events, cron tasks, and middleware from that record
+instead of scanning the disk. `static` modules still need `public/` on disk.
+Files load in sorted order in both modes.
+
 Current compatibility details:
 
 - `mws` middleware is attached directly to opted-in controllers, so

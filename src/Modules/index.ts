@@ -1,5 +1,5 @@
 import { Glob } from 'bun'
-import { basename, dirname, join, normalize, resolve } from 'node:path'
+import { basename, dirname, join, normalize, resolve, sep } from 'node:path'
 import { z } from 'zod'
 import { logger } from '../Logger'
 import { Controller } from '../Controller'
@@ -132,6 +132,20 @@ export type ModuleCronJob = {
 	nextRun: Date | null
 }
 
+/** Lazy loader for one module file, as produced by `import.meta.glob`. */
+export type ModuleFileLoader = () => Promise<unknown>
+
+export type ModulesOptions = {
+	/**
+	 * Module files to load instead of scanning the disk, keyed by path. Pass
+	 * `import.meta.glob('./modules/**\/*.ts')` so `bun build --compile` and
+	 * `bun build` bundles include every module file.
+	 */
+	files?: Record<string, ModuleFileLoader>
+	/** Directory the `files` keys are relative to. Defaults to the modules path. */
+	filesRoot?: string
+}
+
 export type ModelType = z.infer<typeof Model>
 export type ServiceType = z.infer<typeof Service>
 export type ControllerType = z.infer<typeof Controllers>[number]
@@ -215,9 +229,16 @@ export class Modules {
 	private readonly cronJobs: Array<ModuleCronJob & { job: Bun.CronJob }> = []
 
 	private readonly path: string = './'
-	constructor(path: string, eventsDomain?: EventsDomain) {
+	private readonly virtualFiles?: Map<string, ModuleFileLoader>
+	constructor(path: string, eventsDomain?: EventsDomain, options: ModulesOptions = {}) {
 		this.path = normalize(path.trim() || '.')
 		this.eventsDomain = eventsDomain
+		if (options.files) {
+			const root = resolve(options.filesRoot ?? this.path)
+			this.virtualFiles = new Map(
+				Object.entries(options.files).map(([key, loader]) => [resolve(root, key), loader]),
+			)
+		}
 	}
 
 	async load() {
@@ -317,17 +338,16 @@ export class Modules {
 
 	private async discoverModules(): Promise<TypeDiscoveredModule[]> {
 		const modulesFound: TypeDiscoveredModule[] = []
-		const glob = new Glob('**/__module__.ts')
+		const files = await this.listFiles(this.path, '**/__module__.ts')
 
-		for await (const file of glob.scan(this.path)) {
+		for (const file of files) {
 			if (!file.endsWith('__module__.ts')) {
 				continue
 			}
 
 			logger.debug('📦 Loading module:', file)
 			const moduleFilePath = resolve(this.path, file)
-			const completedPath = this.toFileImportURL(moduleFilePath)
-			const loadedModule = await import(completedPath)
+			const loadedModule = await this.importFile(moduleFilePath)
 			const module = Module.parse(loadedModule.default)
 			if (!module.enabled) {
 				logger.debug('⏭️  Skipping disabled module:', module.name)
@@ -352,8 +372,7 @@ export class Modules {
 			)
 		}
 
-		const middlewareURL = this.toFileImportURL(middlewarePath)
-		const middlewareModule = await import(middlewareURL)
+		const middlewareModule = await this.importFile(middlewarePath)
 		const constructor = middlewareModule.default as TypeMWSConstructor | undefined
 
 		if (typeof constructor !== 'function') {
@@ -415,15 +434,12 @@ export class Modules {
 		logger.debug(
 			`⚙️ Loading all controllers for ${module.name}@${module.version} - ${moduleFilePath}`,
 		)
-		const glob = new Glob('**/*.ts')
-
 		const controllersDir = join(dirname(moduleFilePath), 'controllers')
 		try {
-			for await (const file of glob.scan(controllersDir)) {
+			for (const file of await this.listFiles(controllersDir, '**/*.ts')) {
 				logger.debug('🧩 Loading controller:', file)
 				const controllerPath = join(controllersDir, file)
-				const completedPath = this.toFileImportURL(controllerPath)
-				const controllerModule = await import(completedPath)
+				const controllerModule = await this.importFile(controllerPath)
 				const controller = controllerModule.default as ControllerType &
 					Record<string, unknown>
 
@@ -493,14 +509,12 @@ export class Modules {
 			return
 		}
 
-		const glob = new Glob('**/*.ts')
-
-		for await (const file of glob.scan(webSocketsDir)) {
+		for (const file of await this.listFiles(webSocketsDir, '**/*.ts')) {
 			const definitionPath = join(webSocketsDir, file)
 			logger.debug('🔌 Loading WebSocket controller:', definitionPath)
 
 			try {
-				const definitionModule = await import(this.toFileImportURL(definitionPath))
+				const definitionModule = await this.importFile(definitionPath)
 				const controller = this.createWebSocketController(definitionModule.default)
 				if (controller) {
 					this.webSocketControllers.push(controller)
@@ -661,11 +675,62 @@ export class Modules {
 		return Bun.pathToFileURL(resolve(filePath)).href
 	}
 
+	/**
+	 * Lists files under `directory` matching `pattern`, relative to `directory`
+	 * and sorted. Uses the `files` record when one was given (bundled or
+	 * `bun build --compile` apps), otherwise scans the filesystem.
+	 */
+	private async listFiles(directory: string, pattern: string): Promise<string[]> {
+		const glob = new Glob(pattern)
+		if (this.virtualFiles) {
+			const prefix = resolve(directory) + sep
+			const matches: string[] = []
+			for (const filePath of this.virtualFiles.keys()) {
+				if (!filePath.startsWith(prefix)) continue
+				const relativePath = filePath.slice(prefix.length)
+				if (glob.match(relativePath.replaceAll('\\', '/'))) {
+					matches.push(relativePath)
+				}
+			}
+			return matches.sort()
+		}
+
+		try {
+			return (await Array.fromAsync(glob.scan(directory))).sort()
+		} catch (error) {
+			if (this.isPathNotFoundError(error)) {
+				return []
+			}
+			throw error
+		}
+	}
+
+	private async importFile(filePath: string): Promise<any> {
+		if (this.virtualFiles) {
+			const loader = this.virtualFiles.get(resolve(filePath))
+			if (!loader) {
+				throw new Error(`Module file not found in the "files" record: ${filePath}`)
+			}
+			return loader()
+		}
+		return import(this.toFileImportURL(filePath))
+	}
+
 	private async fileExists(filePath: string): Promise<boolean> {
+		if (this.virtualFiles) {
+			return this.virtualFiles.has(resolve(filePath))
+		}
 		return Bun.file(filePath).exists()
 	}
 
 	private async directoryExists(directoryPath: string): Promise<boolean> {
+		if (this.virtualFiles) {
+			const prefix = resolve(directoryPath) + sep
+			for (const filePath of this.virtualFiles.keys()) {
+				if (filePath.startsWith(prefix)) return true
+			}
+			return false
+		}
 		const probe = new Glob('*')
 		try {
 			for await (const _ of probe.scan(directoryPath)) {
@@ -702,11 +767,11 @@ export class Modules {
 
 		const workerIndex = process.env.S42_WORKER_INDEX
 		const isFirstWorker = workerIndex === undefined || workerIndex === '0'
-		const files = await Array.fromAsync(new Glob('**/*.ts').scan(cronDir))
+		const files = await this.listFiles(cronDir, '**/*.ts')
 
 		for (const file of files.sort()) {
 			const name = file.replaceAll('\\', '/').replace(/\.ts$/, '')
-			const cronModule = await import(this.toFileImportURL(join(cronDir, file)))
+			const cronModule = await this.importFile(join(cronDir, file))
 			const parsed = CronTask.safeParse(cronModule.default)
 			if (!parsed.success) {
 				throw new Error(
@@ -761,12 +826,10 @@ export class Modules {
 		}
 
 		const eventsDir = join(dirname(moduleFilePath), 'events')
-		const glob = new Glob('**/*.ts')
 		try {
-			for await (const file of glob.scan(eventsDir)) {
+			for (const file of await this.listFiles(eventsDir, '**/*.ts')) {
 				const eventFilePath = join(eventsDir, file)
-				const completedPath = this.toFileImportURL(eventFilePath)
-				const eventModule = await import(completedPath)
+				const eventModule = await this.importFile(eventFilePath)
 				const baseName = basename(file)
 
 				if (baseName === 'emit.ts') {
